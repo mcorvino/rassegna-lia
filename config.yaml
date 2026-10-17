@@ -3,9 +3,9 @@
 # ─────────────────────────────────────────────
 
 podcast:
-  title: "Buongiorno Lia"
-  host: "Il tuo nome"            # come ti presenti nel podcast
-  listener: "Lia"
+  title: "Il caffè delle notizie"
+  host: "Michele"            # come ti presenti nel podcast
+  listener: "Consiglietta"
   language: "italiano"
   target_minutes: 7              # durata indicativa (~150 parole al minuto)
   # Tono e temi: qui sta la parte personale. Scrivi come le parleresti tu.
@@ -15,7 +15,7 @@ podcast:
     Evita dettagli crudi su cronaca nera e guerre: informa con delicatezza.
   # Battute, riferimenti di famiglia, cose da citare ogni tanto (facoltativo)
   personal_notes: |
-    Viviamo a Losanna con nostro figlio Ludo.
+    Viviamo a Losanna.
 
 # ─────────────────────────────────────────────
 #  Categorie: l'ordine qui è l'ordine nel podcast.
@@ -79,7 +79,7 @@ llm:
     fallback_models: ["mistralai/mistral-large-4-0", "openai/gpt-6-sol"]
 
 tts:
-  provider: "elevenlabs"         # "elevenlabs" oppure "chatterbox_modal" (open source su GPU Modal)
+  provider: "chatterbox_modal"         # "elevenlabs" oppure "chatterbox_modal" (open source su GPU Modal)
   elevenlabs:
     model_id: "eleven_multilingual_v2"
     output_format: "mp3_44100_128"
@@ -93,7 +93,7 @@ tts:
     chunk_chars: 300             # lunghezza dei blocchi di testo
 
 delivery:
-  telegram: false       # invia audio (e PDF) a Lia tramite un bot Telegram (privato) — rimettere true quando il bot è pronto
+  telegram: false        # invia audio (e PDF) a Lia tramite un bot Telegram (privato)
   pdf: true             # PDF di approfondimento con i link alle fonti
   podcast_feed: false   # pubblica un feed podcast su GitHub Pages (vedi README: privacy!)
   keep_episodes: 14     # quanti episodi tenere nel feed
