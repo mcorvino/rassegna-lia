@@ -68,15 +68,15 @@ max_items_per_feed: 15
 hours_back: 24
 
 llm:
-  provider: "anthropic"          # "anthropic" (API Claude) oppure "openrouter"
+  provider: "openrouter"         # "anthropic" (API Claude) oppure "openrouter"
   max_tokens: 4000
   anthropic:
     model: "claude-sonnet-5-5"
   openrouter:
     # Qualsiasi modello del catalogo: copia l'ID esatto da https://openrouter.ai/models
-    model: "anthropic/claude-sonnet-5-5"
-    # fallback opzionali, provati in ordine se il primo non risponde
-    fallback_models: []
+    model: "anthropic/claude-sonnet-5.5"
+    # fallback, provati in ordine se il primo non risponde
+    fallback_models: ["mistralai/mistral-large-4-0", "openai/gpt-6-sol"]
 
 tts:
   provider: "elevenlabs"         # "elevenlabs" oppure "chatterbox_modal" (open source su GPU Modal)
