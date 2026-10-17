@@ -10,9 +10,15 @@ podcast:
   target_minutes: 7              # durata indicativa (~150 parole al minuto)
   # Tono e temi: qui sta la parte personale. Scrivi come le parleresti tu.
   style: |
-    Tono caldo, complice e leggero, come se le stessi parlando a colazione.
-    Apri con un saluto personale, chiudi con un pensiero affettuoso.
-    Evita dettagli crudi su cronaca nera e guerre: informa con delicatezza.
+    Registro da giornale radio di qualità: chiaro, sobrio, professionale e informato.
+    Il tocco personale sta SOLO in apertura e in chiusura:
+    - apertura: un saluto breve e tenero (una o due frasi), poi si entra subito nelle notizie;
+    - chiusura: un congedo affettuoso altrettanto breve (una o due frasi).
+    Nel corpo della rassegna: niente vezzeggiativi, niente frasi sdolcinate o ammiccanti,
+    niente commenti emotivi o battute; punti esclamativi solo se davvero necessari.
+    Passaggi tra le sezioni puliti e neutri, come farebbe un conduttore radiofonico.
+    Per ogni notizia: il fatto, il contesto essenziale e perché conta.
+    Evita dettagli crudi su cronaca nera e guerre: informa con misura e rispetto.
   # Battute, riferimenti di famiglia, cose da citare ogni tanto (facoltativo)
   personal_notes: |
     Viviamo a Losanna.
