@@ -148,8 +148,11 @@ Scegli **una** delle due strade e imposta `tts.provider` in `config.yaml`.
 Serve una volta sola il terminale sul tuo computer (poi tutto gira nel cloud).
 1. Crea un account su [modal.com](https://modal.com).
 2. Registra **10–30 secondi** di voce pulita e salvali come `la_mia_voce.wav`.
-3. Nel terminale, dalla cartella `rassegna-lia`:
+3. Nel terminale, dalla cartella `rassegna-lia` (su Ubuntu/WSL usa un ambiente virtuale:
+   `pip` non installa più pacchetti nel Python di sistema):
    ```bash
+   sudo apt install python3-venv                 # solo la prima volta, se manca
+   python3 -m venv .venv && source .venv/bin/activate
    pip install modal
    modal setup                                   # collega il terminale al tuo account
    modal volume create rassegna-voce
@@ -233,6 +236,7 @@ Apri il run fallito nella tab Actions e leggi le ultime righe del log.
 | `ElevenLabs 401` | API key sbagliata | ricreala e aggiorna il Secret |
 | `ElevenLabs 402` o simili | crediti esauriti | controlla il piano su ElevenLabs |
 | Errore OpenRouter "model not found" | ID modello sbagliato | ricopialo da openrouter.ai/models |
+| `error: externally-managed-environment` installando con pip | Ubuntu/WSL protegge il Python di sistema | usa l'ambiente virtuale della Fase 5B (`python3 -m venv .venv && source .venv/bin/activate`) |
 | Errore Modal "not found" | servizio voce non pubblicato | rifai `modal deploy modal_tts.py` |
 | "risposta non in JSON… niente PDF oggi" | il modello ha risposto nel formato sbagliato | l'audio parte comunque; se capita spesso, prova un modello più capace |
 

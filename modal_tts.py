@@ -1,6 +1,7 @@
 """Voce open source (Chatterbox Multilingual) su GPU a noleggio con Modal.
 
 Setup una volta sola, dal tuo computer:
+  python3 -m venv .venv && source .venv/bin/activate   # su Ubuntu/WSL
   pip install modal && modal setup
   modal volume create rassegna-voce
   modal volume put rassegna-voce la_mia_voce.wav /voce.wav   # 10-30 s di parlato pulito

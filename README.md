@@ -76,7 +76,7 @@ Il modello indica su quali notizie si basa ogni racconto; **i link vengono presi
 Si disattiva con `delivery.pdf: false`. Con `script-only` il PDF si trova comunque negli artifact del run.
 
 ## Voce open source (Chatterbox su Modal)
-1. Crea un account su [modal.com](https://modal.com) e, dal tuo computer: `pip install modal && modal setup`.
+1. Crea un account su [modal.com](https://modal.com) e, dal tuo computer, in un ambiente virtuale: `python3 -m venv .venv && source .venv/bin/activate && pip install modal && modal setup`.
 2. Registra 10–30 secondi della tua voce, puliti e senza musica, in `la_mia_voce.wav`.
 3. Carica la voce e pubblica il servizio:
    ```bash
