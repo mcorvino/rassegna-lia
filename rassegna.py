@@ -13,6 +13,7 @@ Uso:
   python rassegna.py                 # pipeline completa
   python rassegna.py --script-only   # solo il copione (nessun costo TTS)
   python rassegna.py --no-send       # genera l'MP3 ma non lo invia
+  python rassegna.py --test-telegram # verifica solo il bot Telegram
 """
 from __future__ import annotations
 
@@ -431,9 +432,20 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--script-only", action="store_true")
     ap.add_argument("--no-send", action="store_true")
+    ap.add_argument("--test-telegram", action="store_true",
+                    help="manda solo un messaggio di prova per verificare il bot")
     args = ap.parse_args()
 
     cfg = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
+    if args.test_telegram:
+        r = requests.post(f"https://api.telegram.org/bot{env('TELEGRAM_BOT_TOKEN')}/sendMessage",
+                          data={"chat_id": env("TELEGRAM_CHAT_ID"),
+                                "text": f"☕ Prova riuscita! Da domani qui arriverà «{cfg['podcast']['title']}»."},
+                          timeout=30)
+        if not r.ok:
+            sys.exit(f"Telegram ha risposto {r.status_code}: {r.text[:300]}")
+        log("Messaggio di prova inviato ✔")
+        return
     OUT.mkdir(exist_ok=True)
     stamp = datetime.now(TZ).strftime("%Y-%m-%d")
 

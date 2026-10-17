@@ -7,7 +7,7 @@ on:
   workflow_dispatch:       # pulsante "Run workflow" per lanciarla a mano
     inputs:
       mode:
-        description: "full | script-only (testo + PDF) | no-send"
+        description: "full | script-only (testo + PDF) | no-send | test-telegram"
         default: "full"
 
 permissions:
@@ -42,6 +42,7 @@ jobs:
           case "${{ inputs.mode }}" in
             script-only) python rassegna.py --script-only ;;
             no-send)     python rassegna.py --no-send ;;
+            test-telegram) python rassegna.py --test-telegram ;;
             *)           python rassegna.py ;;
           esac
 

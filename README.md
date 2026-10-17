@@ -7,6 +7,8 @@ RSS  →  LLM (Claude o qualsiasi modello via OpenRouter)  →  voce clonata (El
      →  Telegram: audio + PDF di approfondimento con i link alle fonti
 ```
 
+👉 **Per la configurazione completa passo passo, segui [GUIDA.md](GUIDA.md).**
+
 Gira gratis su GitHub Actions; si paga solo l'uso delle API (LLM + sintesi vocale).
 
 ---
