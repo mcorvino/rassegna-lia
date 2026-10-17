@@ -7,7 +7,7 @@ on:
   workflow_dispatch:       # pulsante "Run workflow" per lanciarla a mano
     inputs:
       mode:
-        description: "full | script-only | no-send"
+        description: "full | script-only (testo + PDF) | no-send"
         default: "full"
 
 permissions:
@@ -33,6 +33,8 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           PAGES_BASE_URL: ${{ vars.PAGES_BASE_URL }}

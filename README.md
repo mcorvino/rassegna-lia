@@ -3,7 +3,8 @@
 Ogni mattina, in automatico:
 
 ```
-RSS  →  LLM (Claude o qualsiasi modello via OpenRouter)  →  ElevenLabs (la mia voce)  →  Telegram / feed podcast
+RSS  →  LLM (Claude o qualsiasi modello via OpenRouter)  →  voce clonata (ElevenLabs oppure Chatterbox open source su Modal)
+     →  Telegram: audio + PDF di approfondimento con i link alle fonti
 ```
 
 Gira gratis su GitHub Actions; si paga solo l'uso delle API (LLM + sintesi vocale).
@@ -19,6 +20,9 @@ Gira gratis su GitHub Actions; si paga solo l'uso delle API (LLM + sintesi vocal
 4. Copia il **Voice ID** e crea una **API key** (*Profile → API keys*).
 
 > Controlla sul sito quali piani includono il voice cloning e l'accesso API.
+
+> **Alternativa open source**: invece di ElevenLabs puoi usare Chatterbox Multilingual su una GPU Modal
+> (pochi dollari al mese, di solito coperti dai crediti gratuiti). Vedi la sezione *Voce open source* più sotto.
 
 ### 2. Scegli il provider LLM
 In `config.yaml` → `llm.provider`:
@@ -43,10 +47,11 @@ Serve solo la chiave del provider scelto.
    - `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`
    - `ANTHROPIC_API_KEY` **oppure** `OPENROUTER_API_KEY`
    - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`
+   - solo per la voce open source: `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET` (al posto delle chiavi ElevenLabs)
 
 ### 5. Prova
 *Actions → Rassegna quotidiana → Run workflow*:
-- `script-only` → genera solo il copione (costa pochissimo, utile per mettere a punto lo stile). Lo trovi nel log e negli artifact del run.
+- `script-only` → genera solo il copione e il PDF (costa pochissimo, utile per mettere a punto lo stile). Lo trovi nel log e negli artifact del run.
 - `no-send` → genera anche l'MP3, scaricabile dagli artifact, senza mandarlo a Lia.
 - `full` → tutto, Lia lo riceve.
 
@@ -61,6 +66,28 @@ Quasi tutto è in `config.yaml`:
 - **`feeds`**: le fonti RSS, ognuna con la sua `category` (l'`id` di un tema). Cerca sul sito del giornale il link "RSS". Le fonti che non rispondono vengono saltate senza bloccare tutto, e se un tema resta senza notizie viene saltato.
 - **`target_minutes`**: durata (~150 parole al minuto).
 - **`tts`**: `stability` più bassa = più espressiva ma meno stabile; `similarity_boost` più alta = più simile alla tua voce.
+
+## Il PDF di approfondimento
+Ogni mattina, subito dopo l'audio, Lia riceve nella stessa chat Telegram un PDF con le notizie del podcast:
+per ognuna un titolo, un riassunto un po' più ampio e il link all'articolo originale.
+Il modello indica su quali notizie si basa ogni racconto; **i link vengono presi dai feed RSS**, mai scritti dal modello.
+Si disattiva con `delivery.pdf: false`. Con `script-only` il PDF si trova comunque negli artifact del run.
+
+## Voce open source (Chatterbox su Modal)
+1. Crea un account su [modal.com](https://modal.com) e, dal tuo computer: `pip install modal && modal setup`.
+2. Registra 10–30 secondi della tua voce, puliti e senza musica, in `la_mia_voce.wav`.
+3. Carica la voce e pubblica il servizio:
+   ```bash
+   modal volume create rassegna-voce
+   modal volume put rassegna-voce la_mia_voce.wav /voce.wav
+   modal deploy modal_tts.py
+   ```
+4. Prova e misura i tempi: `modal run modal_tts.py --text "Buongiorno Lia!"` (crea `prova_voce.mp3`).
+5. `modal token new` → aggiungi `MODAL_TOKEN_ID` e `MODAL_TOKEN_SECRET` ai Secrets di GitHub.
+6. In `config.yaml`: `tts.provider: chatterbox_modal`. Regola `exaggeration` e `cfg_weight` a orecchio.
+
+Il primo avvio scarica i pesi del modello (qualche minuto); poi restano in cache su Modal.
+Ogni audio prodotto da Chatterbox contiene un watermark impercettibile di Resemble AI.
 
 ## Opzione feed podcast (facoltativa)
 Invece di (o oltre a) Telegram, Lia può abbonarsi a un feed nella sua app di podcast:

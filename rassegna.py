@@ -89,10 +89,12 @@ def fetch_news(cfg: dict) -> list[dict]:
                 continue
             seen.add(key)
             items.append({
+                "id": f"n{len(items) + 1}",
                 "categoria": cat,
                 "fonte": feed["name"],
                 "titolo": title,
                 "sommario": clean(e.get("summary", ""))[:500],
+                "link": e.get("link", ""),
             })
             n += 1
             if n >= cfg.get("max_items_per_feed", 15):
@@ -127,7 +129,19 @@ def build_plan(cfg: dict, news: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def write_script(cfg: dict, news: list[dict]) -> str:
+def parse_json(text: str) -> dict | None:
+    """Estrae il primo oggetto JSON dalla risposta (anche se dentro ```json ... ```)."""
+    m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        return None
+    try:
+        return json.loads(m.group(0))
+    except json.JSONDecodeError:
+        return None
+
+
+def write_script(cfg: dict, news: list[dict]) -> tuple[str, list[dict]]:
+    """Restituisce (copione da leggere, notizie scelte con approfondimento e link)."""
     p = cfg["podcast"]
     words = p["target_minutes"] * 150
     system = f"""Scrivi il copione di una rassegna stampa audio personale, in {p['language']}.
@@ -150,11 +164,41 @@ REGOLE
 - Testo pensato per l'ascolto: frasi brevi, numeri scritti come si pronunciano, niente sigle oscure.
 - Solo testo parlato: niente titoli, elenchi puntati, emoji, markdown o indicazioni di regia.
 - Separa i blocchi con una riga vuota.
-- Non inventare fatti che non sono nelle notizie fornite."""
-    user = (f"Oggi è {today_label()}. Ecco le notizie delle ultime ore in formato JSON:\n\n"
-            + json.dumps(news, ensure_ascii=False, indent=1))
+- Non inventare fatti che non sono nelle notizie fornite.
 
-    return complete(cfg["llm"], system, user)
+FORMATO DI RISPOSTA
+Rispondi SOLO con un oggetto JSON valido, senza altro testo:
+{{
+  "copione": "il testo parlato completo, paragrafi separati da \\n\\n",
+  "notizie": [
+    {{"ids": ["n3"], "categoria": "italia", "titolo": "titolo breve scritto da te",
+      "approfondimento": "4-6 frasi con parole tue: contesto, fatti principali, perché conta"}}
+  ]
+}}
+In "notizie" elenca, nello stesso ordine del copione, tutte e sole le notizie che hai raccontato.
+"ids" sono gli id delle notizie fornite su cui si basa (anche più di uno se fonti diverse parlano dello stesso fatto).
+Le notizie fornite servono solo come fonte: l'approfondimento deve restare fedele a quanto riportato, senza aggiungere fatti."""
+    sources = [{k: n[k] for k in ("id", "categoria", "fonte", "titolo", "sommario")} for n in news]
+    user = (f"Oggi è {today_label()}. Ecco le notizie delle ultime ore in formato JSON:\n\n"
+            + json.dumps(sources, ensure_ascii=False, indent=1))
+
+    raw = complete(cfg["llm"], system, user)
+    data = parse_json(raw)
+    if not data or not data.get("copione"):
+        log("  ! risposta non in JSON: uso il testo come copione, niente PDF oggi")
+        return raw.strip(), []
+
+    by_id = {n["id"]: n for n in news}
+    stories = []
+    for s in data.get("notizie", []):
+        refs = [by_id[i] for i in s.get("ids", []) if i in by_id]  # solo link reali dai feed
+        stories.append({
+            "categoria": s.get("categoria") or (refs[0]["categoria"] if refs else ""),
+            "titolo": s.get("titolo", ""),
+            "approfondimento": s.get("approfondimento", ""),
+            "fonti": [{"nome": r["fonte"], "titolo": r["titolo"], "link": r["link"]} for r in refs],
+        })
+    return data["copione"].strip(), stories
 
 
 def llm_label(llm: dict) -> str:
@@ -249,7 +293,34 @@ def chunks(text: str, limit: int = 2500) -> list[str]:
 
 
 def synthesize(cfg: dict, text: str, dest: Path) -> None:
-    t = cfg["tts"]
+    """Sceglie il motore vocale indicato in config.yaml (tts.provider)."""
+    provider = cfg["tts"].get("provider", "elevenlabs")
+    if provider == "elevenlabs":
+        return _elevenlabs(cfg, text, dest)
+    if provider == "chatterbox_modal":
+        return _chatterbox_modal(cfg, text, dest)
+    sys.exit(f"Provider TTS sconosciuto: {provider} (usa 'elevenlabs' o 'chatterbox_modal')")
+
+
+def _chatterbox_modal(cfg: dict, text: str, dest: Path) -> None:
+    """Chatterbox su GPU Modal (vedi modal_tts.py). Servono MODAL_TOKEN_ID/SECRET."""
+    import modal  # importato solo se serve
+
+    c = cfg["tts"].get("chatterbox", {})
+    env("MODAL_TOKEN_ID"), env("MODAL_TOKEN_SECRET")
+    TTS = modal.Cls.from_name("rassegna-tts", "TTS")
+    # Chatterbox rende meglio con blocchi brevi, di poche frasi
+    res = TTS().synthesize.remote(chunks(text, limit=c.get("chunk_chars", 300)),
+                                  language=c.get("language", "it"),
+                                  exaggeration=c.get("exaggeration", 0.5),
+                                  cfg_weight=c.get("cfg_weight", 0.5))
+    dest.write_bytes(res["mp3"])
+    log(f"  {res['audio_seconds']} s di audio generati in {res['generation_seconds']} s "
+        f"su GPU (RTF {res['rtf']})")
+
+
+def _elevenlabs(cfg: dict, text: str, dest: Path) -> None:
+    t = cfg["tts"]["elevenlabs"]
     url = f"https://api.elevenlabs.io/v1/text-to-speech/{env('ELEVENLABS_VOICE_ID')}"
     headers = {"xi-api-key": env("ELEVENLABS_API_KEY"), "Content-Type": "application/json"}
     parts = chunks(text)
@@ -279,16 +350,36 @@ def synthesize(cfg: dict, text: str, dest: Path) -> None:
 
 # ── 4. Consegna ──────────────────────────────────────────────────────────────
 
-def send_telegram(cfg: dict, mp3: Path) -> None:
-    token, chat = env("TELEGRAM_BOT_TOKEN"), env("TELEGRAM_CHAT_ID")
-    with mp3.open("rb") as f:
-        r = requests.post(
-            f"https://api.telegram.org/bot{token}/sendAudio",
-            data={"chat_id": chat, "title": f"{cfg['podcast']['title']} — {today_label()}",
-                  "performer": cfg["podcast"]["host"]},
-            files={"audio": (mp3.name, f, "audio/mpeg")}, timeout=120)
-    r.raise_for_status()
-    log("  inviato su Telegram")
+def _telegram(method: str, data: dict, files: dict) -> None:
+    token = env("TELEGRAM_BOT_TOKEN")
+    for attempt in range(3):
+        r = requests.post(f"https://api.telegram.org/bot{token}/{method}",
+                          data=data, files=files, timeout=120)
+        if r.ok:
+            return
+        log(f"  ! Telegram {r.status_code}: {r.text[:200]}")
+        time.sleep(5 * (attempt + 1))
+        for f in files.values():
+            f[1].seek(0)
+    sys.exit(f"Invio Telegram fallito ({method}).")
+
+
+def send_telegram(cfg: dict, mp3: Path | None, pdf: Path | None) -> None:
+    chat = env("TELEGRAM_CHAT_ID")
+    p = cfg["podcast"]
+    if mp3:
+        with mp3.open("rb") as f:
+            _telegram("sendAudio",
+                      {"chat_id": chat, "title": f"{p['title']} — {today_label()}",
+                       "performer": p["host"]},
+                      {"audio": (mp3.name, f, "audio/mpeg")})
+        log("  audio inviato su Telegram")
+    if pdf:
+        with pdf.open("rb") as f:
+            _telegram("sendDocument",
+                      {"chat_id": chat, "caption": "📰 Gli approfondimenti di oggi, con i link alle fonti"},
+                      {"document": (pdf.name, f, "application/pdf")})
+        log("  PDF inviato su Telegram")
 
 
 def update_feed(cfg: dict, mp3: Path, script: str) -> None:
@@ -352,9 +443,18 @@ def main() -> None:
         sys.exit("Nessuna notizia raccolta: controlla le fonti in config.yaml.")
 
     log(f"Scrivo il copione con {llm_label(cfg['llm'])} ({len(news)} notizie)…")
-    script = write_script(cfg, news)
+    script, stories = write_script(cfg, news)
     (OUT / f"{stamp}.txt").write_text(script, encoding="utf-8")
-    log(f"  {len(script.split())} parole -> output/{stamp}.txt")
+    (OUT / f"{stamp}.json").write_text(json.dumps(stories, ensure_ascii=False, indent=1),
+                                       encoding="utf-8")
+    log(f"  {len(script.split())} parole, {len(stories)} notizie -> output/{stamp}.txt")
+
+    pdf = None
+    if stories and cfg["delivery"].get("pdf", True):
+        from pdf_report import build_pdf
+        pdf = build_pdf(OUT / f"Rassegna-{stamp}.pdf", stories, cfg.get("categories", []),
+                        cfg["podcast"]["title"], today_label(), cfg["podcast"]["listener"])
+        log(f"  PDF -> output/{pdf.name}")
     if args.script_only:
         print("\n" + script)
         return
@@ -367,7 +467,7 @@ def main() -> None:
         return
 
     if cfg["delivery"].get("telegram"):
-        send_telegram(cfg, mp3)
+        send_telegram(cfg, mp3, pdf)
     if cfg["delivery"].get("podcast_feed"):
         update_feed(cfg, mp3, script)
     log("Fatto ☕")

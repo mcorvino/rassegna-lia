@@ -79,14 +79,21 @@ llm:
     fallback_models: []
 
 tts:
-  provider: elevenlabs
-  model_id: "eleven_multilingual_v2"
-  output_format: "mp3_44100_128"
-  stability: 0.5
-  similarity_boost: 0.8
-  style: 0.2
+  provider: "elevenlabs"         # "elevenlabs" oppure "chatterbox_modal" (open source su GPU Modal)
+  elevenlabs:
+    model_id: "eleven_multilingual_v2"
+    output_format: "mp3_44100_128"
+    stability: 0.5
+    similarity_boost: 0.8
+    style: 0.2
+  chatterbox:                    # vedi modal_tts.py per il setup
+    language: "it"
+    exaggeration: 0.5            # espressività (0.25 piatta – 1.0 teatrale)
+    cfg_weight: 0.5              # più basso = ritmo più lento e posato
+    chunk_chars: 300             # lunghezza dei blocchi di testo
 
 delivery:
-  telegram: true        # invia l'MP3 a Lia tramite un bot Telegram (privato)
+  telegram: true        # invia audio (e PDF) a Lia tramite un bot Telegram (privato)
+  pdf: true             # PDF di approfondimento con i link alle fonti
   podcast_feed: false   # pubblica un feed podcast su GitHub Pages (vedi README: privacy!)
   keep_episodes: 14     # quanti episodi tenere nel feed
