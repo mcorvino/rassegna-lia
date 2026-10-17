@@ -210,11 +210,13 @@ Dopo la prova 2 rileggi il copione: se il tono non è quello giusto, ritocca `st
 ### Attivazione
 - Quando la prova 4 ti soddisfa, se finora hai usato il tuo chat ID **sostituisci il Secret
   `TELEGRAM_CHAT_ID` con quello di Lia** (Settings → Secrets → matita accanto al nome).
-- Da quel momento la rassegna parte da sola ogni mattina: **06:45 d'estate, 05:45 d'inverno**
-  (GitHub ragiona in ora UTC e non segue l'ora legale). I run programmati possono partire
-  con qualche minuto di ritardo.
-- Per cambiare orario: modifica la riga `cron` in `.github/workflows/rassegna.yml`
-  (es. `"0 5 * * *"` = 07:00 d'estate, 06:00 d'inverno).
+- Da quel momento la rassegna parte da sola ogni mattina alle **05:30 ora di Losanna**, tutto l'anno.
+  GitHub ragiona in ora UTC e ignora l'ora legale, quindi il workflow ha due avvii (03:30 e 04:30 UTC)
+  e un piccolo job "orario" lascia proseguire solo quello che corrisponde alle 05:30 locali:
+  nella tab Actions vedrai ogni mattina anche un run "saltato", è normale.
+  I run programmati possono partire con qualche minuto di ritardo.
+- Per cambiare orario: in `.github/workflows/rassegna.yml` modifica le due righe `cron`
+  e le stesse due stringhe nel job `orario` (l'avvio estivo è un'ora prima di quello invernale).
 - Per mettere in pausa: **Actions → Rassegna quotidiana → ⋯ → Disable workflow**.
 
 ---

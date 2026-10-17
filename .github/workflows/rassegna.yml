@@ -2,8 +2,11 @@ name: Rassegna quotidiana
 
 on:
   schedule:
-    # GitHub usa l'ora UTC: 04:45 UTC = 06:45 a Losanna d'estate, 05:45 d'inverno
-    - cron: "45 4 * * *"
+    # Obiettivo: 05:30 a Losanna tutto l'anno. GitHub usa l'ora UTC e ignora l'ora legale,
+    # quindi ci sono due avvii e il job "orario" lascia proseguire solo quello giusto:
+    #   03:30 UTC = 05:30 d'estate (CEST)   ·   04:30 UTC = 05:30 d'inverno (CET)
+    - cron: "30 3 * * *"
+    - cron: "30 4 * * *"
   workflow_dispatch:       # pulsante "Run workflow" per lanciarla a mano
     inputs:
       mode:
@@ -14,7 +17,29 @@ permissions:
   contents: write          # serve solo se pubblichi il feed podcast
 
 jobs:
+  orario:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        name: Controlla che a Losanna siano le 05:30
+        env:
+          EVENT: ${{ github.event_name }}
+          CRON: ${{ github.event.schedule }}
+        run: |
+          off=$(TZ=Europe/Zurich date +%z)   # +0200 d'estate, +0100 d'inverno
+          run=false
+          if [ "$EVENT" != "schedule" ]; then run=true                       # avvio manuale: sempre
+          elif [ "$CRON" = "30 3 * * *" ] && [ "$off" = "+0200" ]; then run=true
+          elif [ "$CRON" = "30 4 * * *" ] && [ "$off" = "+0100" ]; then run=true
+          fi
+          echo "evento=$EVENT cron='$CRON' offset=$off -> run=$run"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   rassegna:
+    needs: orario
+    if: needs.orario.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

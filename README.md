@@ -57,7 +57,7 @@ Serve solo la chiave del provider scelto.
 - `no-send` → genera anche l'MP3, scaricabile dagli artifact, senza mandarlo a Lia.
 - `full` → tutto, Lia lo riceve.
 
-Da quel momento parte da sola ogni mattina alle 06:45 (05:45 in inverno: GitHub ragiona in UTC). L'orario si cambia nel `cron` di `.github/workflows/rassegna.yml`.
+Da quel momento parte da sola ogni mattina alle 05:30 ora di Losanna, estate e inverno (due avvii UTC, il job `orario` fa partire solo quello giusto). L'orario si cambia in `.github/workflows/rassegna.yml`.
 
 ---
 
