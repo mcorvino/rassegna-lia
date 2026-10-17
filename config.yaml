@@ -93,7 +93,7 @@ tts:
     chunk_chars: 300             # lunghezza dei blocchi di testo
 
 delivery:
-  telegram: true        # invia audio (e PDF) a Lia tramite un bot Telegram (privato)
+  telegram: false       # invia audio (e PDF) a Lia tramite un bot Telegram (privato) — rimettere true quando il bot è pronto
   pdf: true             # PDF di approfondimento con i link alle fonti
   podcast_feed: false   # pubblica un feed podcast su GitHub Pages (vedi README: privacy!)
   keep_episodes: 14     # quanti episodi tenere nel feed
