@@ -1,0 +1,61 @@
+# ─────────────────────────────────────────────
+#  Rassegna stampa per Lia — configurazione
+# ─────────────────────────────────────────────
+
+podcast:
+  title: "Buongiorno Lia"
+  host: "Il tuo nome"            # come ti presenti nel podcast
+  listener: "Lia"
+  language: "italiano"
+  target_minutes: 7              # durata indicativa (~150 parole al minuto)
+  # Tono e temi: qui sta la parte personale. Scrivi come le parleresti tu.
+  style: |
+    Tono caldo, complice e leggero, come se le stessi parlando a colazione.
+    Apri con un saluto personale, chiudi con un pensiero affettuoso.
+    Priorità: Svizzera romanda e Losanna, poi Italia, poi mondo.
+    Una notizia di scienza o cultura, una curiosità leggera.
+    Evita dettagli crudi su cronaca nera e guerre: informa con delicatezza.
+  # Battute, riferimenti di famiglia, cose da citare ogni tanto (facoltativo)
+  personal_notes: |
+    Viviamo a Losanna con nostro figlio Ludo.
+
+# Fonti RSS: aggiungi o togli liberamente. Le fonti che non rispondono vengono saltate.
+feeds:
+  - name: ANSA
+    url: https://www.ansa.it/sito/ansait_rss.xml
+  - name: Corriere della Sera
+    url: https://xml2.corriereobjects.it/rss/homepage.xml
+  # Esempi da verificare/sostituire con l'URL RSS esatto dal sito:
+  # - name: RSI Info
+  #   url: https://www.rsi.ch/...
+  # - name: RTS Info
+  #   url: https://www.rts.ch/...
+  # - name: Le Temps
+  #   url: https://www.letemps.ch/...
+
+max_items_per_feed: 15
+hours_back: 24
+
+llm:
+  provider: "anthropic"          # "anthropic" (API Claude) oppure "openrouter"
+  max_tokens: 4000
+  anthropic:
+    model: "claude-sonnet-5-5"
+  openrouter:
+    # Qualsiasi modello del catalogo: copia l'ID esatto da https://openrouter.ai/models
+    model: "anthropic/claude-sonnet-5-5"
+    # fallback opzionali, provati in ordine se il primo non risponde
+    fallback_models: []
+
+tts:
+  provider: elevenlabs
+  model_id: "eleven_multilingual_v2"
+  output_format: "mp3_44100_128"
+  stability: 0.5
+  similarity_boost: 0.8
+  style: 0.2
+
+delivery:
+  telegram: true        # invia l'MP3 a Lia tramite un bot Telegram (privato)
+  podcast_feed: false   # pubblica un feed podcast su GitHub Pages (vedi README: privacy!)
+  keep_episodes: 14     # quanti episodi tenere nel feed
