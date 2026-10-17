@@ -12,26 +12,57 @@ podcast:
   style: |
     Tono caldo, complice e leggero, come se le stessi parlando a colazione.
     Apri con un saluto personale, chiudi con un pensiero affettuoso.
-    Priorità: Svizzera romanda e Losanna, poi Italia, poi mondo.
-    Una notizia di scienza o cultura, una curiosità leggera.
     Evita dettagli crudi su cronaca nera e guerre: informa con delicatezza.
   # Battute, riferimenti di famiglia, cose da citare ogni tanto (facoltativo)
   personal_notes: |
     Viviamo a Losanna con nostro figlio Ludo.
 
-# Fonti RSS: aggiungi o togli liberamente. Le fonti che non rispondono vengono saltate.
+# ─────────────────────────────────────────────
+#  Categorie: l'ordine qui è l'ordine nel podcast.
+#  stories: quante notizie al massimo per categoria.
+#  minor: true = solo se c'è qualcosa di davvero rilevante, altrimenti si salta.
+# ─────────────────────────────────────────────
+categories:
+  - id: italia
+    name: "Italia"
+    description: "Politica, economia e società italiana: i fatti principali del giorno."
+    stories: 3
+  - id: svizzera
+    name: "Svizzera"
+    description: "Notizie nazionali svizzere, con attenzione a Vaud, Losanna e Romandia."
+    stories: 2
+  - id: mondo
+    name: "Mondo"
+    description: "Le notizie internazionali più importanti."
+    stories: 2
+  - id: cronaca
+    name: "Cronaca italiana"
+    description: "Fatti di cronaca in Italia, raccontati con sobrietà, senza dettagli crudi."
+    stories: 2
+  - id: gossip
+    name: "Gossip italiano"
+    description: "Spettacolo e personaggi italiani. Solo notizie davvero rilevanti o divertenti, mai pettegolezzi meschini."
+    stories: 1
+    minor: true
+
+# Fonti RSS, ciascuna legata a una categoria. Le fonti che non rispondono vengono saltate.
 feeds:
-  - name: ANSA
-    url: https://www.ansa.it/sito/ansait_rss.xml
-  - name: Corriere della Sera
-    url: https://xml2.corriereobjects.it/rss/homepage.xml
-  # Esempi da verificare/sostituire con l'URL RSS esatto dal sito:
-  # - name: RSI Info
-  #   url: https://www.rsi.ch/...
-  # - name: RTS Info
-  #   url: https://www.rts.ch/...
-  # - name: Le Temps
-  #   url: https://www.letemps.ch/...
+  # Italia
+  - {name: ANSA Politica,  url: https://www.ansa.it/sito/notizie/politica/politica_rss.xml, category: italia}
+  - {name: ANSA Economia,  url: https://www.ansa.it/sito/notizie/economia/economia_rss.xml, category: italia}
+  - {name: ANSA Ultima ora, url: https://www.ansa.it/sito/notizie/topnews/topnews_rss.xml, category: italia}
+  # Mondo
+  - {name: ANSA Mondo,     url: https://www.ansa.it/sito/notizie/mondo/mondo_rss.xml, category: mondo}
+  # Cronaca
+  - {name: ANSA Cronaca,   url: https://www.ansa.it/sito/notizie/cronaca/cronaca_rss.xml, category: cronaca}
+  # Gossip: ANSA non ha un feed dedicato, questo è il più vicino (spettacoli).
+  # Puoi aggiungere una fonte di gossip italiana con il suo link RSS.
+  - {name: ANSA Cultura e Spettacoli, url: https://www.ansa.it/sito/notizie/cultura/cultura_rss.xml, category: gossip}
+  # Svizzera: DA COMPLETARE con l'URL RSS esatto (cerca "RSS" sul sito della testata).
+  # Finché non c'è una fonte svizzera, la categoria viene saltata.
+  # - {name: RSI Svizzera, url: https://www.rsi.ch/..., category: svizzera}
+  # - {name: RTS Suisse,   url: https://www.rts.ch/...,  category: svizzera}
+  # - {name: 24 heures Vaud, url: https://www.24heures.ch/..., category: svizzera}
 
 max_items_per_feed: 15
 hours_back: 24

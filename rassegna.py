@@ -64,7 +64,12 @@ def clean(text: str) -> str:
 def fetch_news(cfg: dict) -> list[dict]:
     cutoff = datetime.now(timezone.utc) - timedelta(hours=cfg.get("hours_back", 24))
     items: list[dict] = []
+    seen: set[str] = set()   # la stessa notizia può comparire in più feed
+    known = {c["id"] for c in cfg.get("categories", [])}
     for feed in cfg["feeds"]:
+        cat = feed.get("category", "generale")
+        if known and cat not in known:
+            log(f"  ! {feed['name']}: categoria '{cat}' non definita in categories")
         try:
             resp = requests.get(feed["url"], timeout=20,
                                 headers={"User-Agent": "rassegna-lia/1.0"})
@@ -78,9 +83,15 @@ def fetch_news(cfg: dict) -> list[dict]:
             ts = e.get("published_parsed") or e.get("updated_parsed")
             if ts and datetime.fromtimestamp(calendar.timegm(ts), timezone.utc) < cutoff:
                 continue
+            title = clean(e.get("title", ""))
+            key = title.lower()
+            if not title or key in seen:
+                continue
+            seen.add(key)
             items.append({
+                "categoria": cat,
                 "fonte": feed["name"],
-                "titolo": clean(e.get("title", "")),
+                "titolo": title,
                 "sommario": clean(e.get("summary", ""))[:500],
             })
             n += 1
@@ -97,6 +108,25 @@ def today_label() -> str:
     return f"{GIORNI[d.weekday()]} {d.day} {MESI[d.month - 1]} {d.year}"
 
 
+def build_plan(cfg: dict, news: list[dict]) -> str:
+    """Scaletta per categoria, nell'ordine di config.yaml."""
+    cats = cfg.get("categories") or []
+    if not cats:
+        return "Scegli 5-8 notizie davvero rilevanti; non elencarle tutte."
+    available = {n["categoria"] for n in news}
+    lines = ["Segui questa scaletta, nell'ordine indicato, con un passaggio naturale tra una sezione e l'altra:"]
+    for i, c in enumerate(cats, 1):
+        line = f"{i}. {c['name']} — {c.get('description', '')} Al massimo {c.get('stories', 2)} notizie."
+        if c.get("minor"):
+            line += (" Sezione MINORE: includila solo se c'è una notizia davvero rilevante;"
+                     " al massimo un paio di frasi. Altrimenti saltala senza dirlo.")
+        if c["id"] not in available:
+            line += " (Oggi non ci sono notizie per questa sezione: saltala senza commentare.)"
+        lines.append(line)
+    lines.append("Dentro ogni sezione scegli le notizie più importanti, non necessariamente le prime della lista.")
+    return "\n".join(lines)
+
+
 def write_script(cfg: dict, news: list[dict]) -> str:
     p = cfg["podcast"]
     words = p["target_minutes"] * 150
@@ -109,8 +139,12 @@ STILE
 NOTE PERSONALI (usale con naturalezza, non ogni volta)
 {p.get('personal_notes', '')}
 
+SCALETTA
+{build_plan(cfg, news)}
+
 REGOLE
-- Circa {words} parole. Scegli 5-8 notizie davvero rilevanti; non elencarle tutte.
+- Circa {words} parole in tutto.
+- Le notizie arrivano raggruppate per categoria (campo "categoria"): una notizia sta nella sezione della sua categoria.
 - Riformula sempre con parole tue: niente frasi copiate dagli articoli.
 - Cita la fonte in modo naturale ("secondo l'ANSA...").
 - Testo pensato per l'ascolto: frasi brevi, numeri scritti come si pronunciano, niente sigle oscure.

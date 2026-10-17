@@ -57,7 +57,8 @@ Da quel momento parte da sola ogni mattina alle 06:45 (05:45 in inverno: GitHub 
 ## Personalizzare
 Quasi tutto è in `config.yaml`:
 - **`style`** e **`personal_notes`**: il cuore della cosa. Scrivi come le parleresti tu: soprannomi, battute vostre, cosa le interessa, cosa evitare.
-- **`feeds`**: le fonti RSS. Cerca sul sito del giornale il link "RSS". Le fonti che non rispondono vengono saltate senza bloccare tutto.
+- **`categories`**: i temi del podcast, nell'ordine in cui vengono letti. Per ognuno: `stories` (quante notizie al massimo) e `minor: true` per i temi da coprire solo se c'è qualcosa di davvero rilevante. Per aggiungere un tema basta una nuova voce con un `id`.
+- **`feeds`**: le fonti RSS, ognuna con la sua `category` (l'`id` di un tema). Cerca sul sito del giornale il link "RSS". Le fonti che non rispondono vengono saltate senza bloccare tutto, e se un tema resta senza notizie viene saltato.
 - **`target_minutes`**: durata (~150 parole al minuto).
 - **`tts`**: `stability` più bassa = più espressiva ma meno stabile; `similarity_boost` più alta = più simile alla tua voce.
 
