@@ -3,10 +3,13 @@ name: Rassegna quotidiana
 on:
   schedule:
     # Obiettivo: 05:30 a Losanna tutto l'anno. GitHub usa l'ora UTC e ignora l'ora legale,
-    # quindi ci sono due avvii e il job "orario" lascia proseguire solo quello giusto:
+    # quindi ci sono più avvii e il job "orario" lascia proseguire solo il primo valido
+    # (dopo le 05:25 locali e se oggi la rassegna non è già partita):
     #   03:30 UTC = 05:30 d'estate (CEST)   ·   04:30 UTC = 05:30 d'inverno (CET)
+    #   05:30 UTC = riserva, se GitHub ha saltato gli avvii precedenti
     - cron: "30 3 * * *"
     - cron: "30 4 * * *"
+    - cron: "30 5 * * *"
   workflow_dispatch:       # pulsante "Run workflow" per lanciarla a mano
     inputs:
       mode:
@@ -16,25 +19,46 @@ on:
 permissions:
   contents: write          # serve solo se pubblichi il feed podcast
 
+concurrency:               # un run alla volta: evita due rassegne se due avvii arrivano insieme
+  group: rassegna
+  cancel-in-progress: false
+
 jobs:
   orario:
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
     outputs:
       run: ${{ steps.check.outputs.run }}
     steps:
       - id: check
-        name: Controlla che a Losanna siano le 05:30
+        name: Controlla che a Losanna sia l'ora giusta
         env:
           EVENT: ${{ github.event_name }}
-          CRON: ${{ github.event.schedule }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
         run: |
-          off=$(TZ=Europe/Zurich date +%z)   # +0200 d'estate, +0100 d'inverno
+          now=$(TZ=Europe/Zurich date +%H%M)     # ora locale, es. 0530
+          today=$(TZ=Europe/Zurich date +%F)
           run=false
-          if [ "$EVENT" != "schedule" ]; then run=true                       # avvio manuale: sempre
-          elif [ "$CRON" = "30 3 * * *" ] && [ "$off" = "+0200" ]; then run=true
-          elif [ "$CRON" = "30 4 * * *" ] && [ "$off" = "+0100" ]; then run=true
+          if [ "$EVENT" != "schedule" ]; then
+            run=true                              # avvio manuale: sempre
+          elif [ "$now" -ge 0525 ] && [ "$now" -lt 1000 ]; then
+            # GitHub a volte ritarda o salta un avvio programmato: parte il primo che
+            # arriva dopo le 05:25, a patto che oggi la rassegna non sia già partita.
+            done_today=0
+            for id in $(gh api "repos/$REPO/actions/runs?event=schedule&per_page=20" \
+                          --jq ".workflow_runs[] | select(.id != $RUN_ID) | .id"); do
+              started=$(gh api "repos/$REPO/actions/runs/$id" --jq .run_started_at)
+              [ "$(TZ=Europe/Zurich date -d "$started" +%F)" = "$today" ] || continue
+              n=$(gh api "repos/$REPO/actions/runs/$id/jobs" \
+                    --jq '[.jobs[] | select(.name=="rassegna" and .conclusion!="skipped")] | length')
+              [ "$n" -gt 0 ] && done_today=1 && break
+            done
+            [ "$done_today" = 0 ] && run=true
           fi
-          echo "evento=$EVENT cron='$CRON' offset=$off -> run=$run"
+          echo "evento=$EVENT ora_locale=$now -> run=$run"
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
   rassegna:
