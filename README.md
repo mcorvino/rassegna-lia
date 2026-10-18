@@ -57,7 +57,7 @@ Serve solo la chiave del provider scelto.
 - `no-send` → genera anche l'MP3, scaricabile dagli artifact, senza mandarlo a Lia.
 - `full` → tutto, Lia lo riceve.
 
-Per un avvio puntuale alle 05:30 serve un timer esterno gratuito (cron-job.org) che avvia il workflow: vedi GUIDA.md, Fase 7. Gli avvii programmati di GitHub restano come riserva (GitHub li ritarda anche di ore). L'orario si cambia in `.github/workflows/rassegna.yml`.
+Per un avvio puntuale alle 05:30 serve un timer esterno gratuito (cron-job.org) che avvia il workflow: vedi GUIDA.md, Fase 7. Gli avvii programmati di GitHub restano come riserva (GitHub li ritarda anche di ore). L'orario si cambia su cron-job.org.
 
 ---
 
