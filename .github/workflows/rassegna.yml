@@ -53,7 +53,7 @@ jobs:
             for id in $(gh api "repos/$REPO/actions/runs?per_page=30" \
                           --jq ".workflow_runs[] | select(.id != $RUN_ID)
                                 | select(.display_title == \"Rassegna programmata\" or .display_title == \"Rassegna full\"
-                                         or .display_title == \"Rassegna quotidiana\")   # run precedenti al run-name
+                                         or .display_title == \"Rassegna quotidiana\")
                                 | .id"); do
               started=$(gh api "repos/$REPO/actions/runs/$id" --jq .run_started_at)
               [ "$(TZ=Europe/Zurich date -d "$started" +%F)" = "$today" ] || continue
