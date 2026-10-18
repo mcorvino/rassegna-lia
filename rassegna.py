@@ -163,6 +163,10 @@ REGOLE
 - Riformula sempre con parole tue: niente frasi copiate dagli articoli.
 - Cita la fonte in modo naturale ("secondo l'ANSA...").
 - Testo pensato per l'ascolto: frasi brevi, numeri scritti come si pronunciano, niente sigle oscure.
+- Nel copione le sigle vanno scritte come si pronunciano in italiano: quelle lette lettera per lettera
+  diventano "ci-gi-i-elle" (CGIL), "u-e" (UE), "pi-di" (PD), "u-esse-a" (USA); quelle lette come una parola
+  si scrivono con la sola iniziale maiuscola: Nato, Ansa, Istat, Onu, Inps. Nel campo "approfondimento"
+  (che è testo scritto) usa invece le sigle normali.
 - Solo testo parlato: niente titoli, elenchi puntati, emoji, markdown o indicazioni di regia.
 - Separa i blocchi con una riga vuota.
 - Non inventare fatti che non sono nelle notizie fornite.
@@ -293,8 +297,42 @@ def chunks(text: str, limit: int = 2500) -> list[str]:
     return out
 
 
+LETTERE = {"A": "a", "B": "bi", "C": "ci", "D": "di", "E": "e", "F": "effe", "G": "gi",
+           "H": "acca", "I": "i", "J": "i lunga", "K": "cappa", "L": "elle", "M": "emme",
+           "N": "enne", "O": "o", "P": "pi", "Q": "cu", "R": "erre", "S": "esse", "T": "ti",
+           "U": "u", "V": "vu", "W": "doppia vu", "X": "ics", "Y": "ipsilon", "Z": "zeta"}
+ROMANI = re.compile(r"^M{0,4}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$")
+
+
+def for_speech(text: str, tts_cfg: dict) -> str:
+    """Rende il copione pronunciabile: sigle e parole difficili come si leggono in italiano.
+
+    1. tts.pronunce: sostituzioni esplicite (hanno la precedenza);
+    2. sigle in maiuscolo rimaste: quelle in tts.sigle_parola si leggono come parola
+       (NATO -> Nato), le altre lettera per lettera (CGIL -> ci-gi-i-elle).
+       I numeri romani (Leone XIV) restano come sono.
+    """
+    for src, dst in (tts_cfg.get("pronunce") or {}).items():
+        text = re.sub(rf"(?<![\w-]){re.escape(str(src))}(?![\w-])", str(dst), text)
+    as_word = {w.upper() for w in tts_cfg.get("sigle_parola") or []}
+
+    def fix(m: re.Match) -> str:
+        tok = m.group(0)
+        if ROMANI.match(tok):
+            return tok
+        if tok in as_word:
+            return tok.capitalize()
+        return "-".join(LETTERE[c] for c in tok)
+
+    if tts_cfg.get("sigle_automatiche", True):
+        text = re.sub(r"(?<![\w-])[A-Z]{2,6}(?![\w-])", fix, text)
+    return text
+
+
 def synthesize(cfg: dict, text: str, dest: Path) -> None:
     """Sceglie il motore vocale indicato in config.yaml (tts.provider)."""
+    text = for_speech(text, cfg["tts"])
+    (dest.with_suffix(".parlato.txt")).write_text(text, encoding="utf-8")  # cosa legge davvero la voce
     provider = cfg["tts"].get("provider", "elevenlabs")
     if provider == "elevenlabs":
         return _elevenlabs(cfg, text, dest)

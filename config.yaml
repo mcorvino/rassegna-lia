@@ -97,6 +97,26 @@ tts:
     exaggeration: 0.5            # espressività (0.25 piatta – 1.0 teatrale)
     cfg_weight: 0.5              # più basso = ritmo più lento e posato
     chunk_chars: 300             # lunghezza dei blocchi di testo
+  # Pronuncia: come leggere sigle e parole difficili (vale per entrambe le voci).
+  # Sostituzioni esplicite, hanno la precedenza su tutto il resto:
+  pronunce:
+    CGIL: "ci-gi-i-elle"
+    CISL: "cisl"
+    UIL: "uil"
+    BCE: "bi-ci-e"
+    PIL: "pil"
+    IVA: "iva"
+    SUV: "suv"
+    AI: "a-i"
+    FdI: "effe-di-i"
+    M5S: "emme-cinque-esse"
+    G7: "gi sette"
+    G20: "gi venti"
+  # Sigle che si leggono come una parola (le altre in maiuscolo vengono lette lettera per lettera):
+  sigle_parola: [NATO, ANSA, ISTAT, ONU, INPS, INAIL, FIAT, NASA, FIFA, UEFA, UNESCO, UNICEF,
+                 COVID, OPEC, CONSOB, TAR, ASL, ANAS, ENI, ENEL, RAI, IRPEF, IMU, TARI, ISEE,
+                 NASPI, IKEA, ANPI, ARCI, CONI, FIGC, AIFA, CERN, SUPSI, EPFL, UNIL, ETH]
+  sigle_automatiche: true        # false = tocca solo le parole elencate in "pronunce"
 
 delivery:
   telegram: false        # invia audio (e PDF) a Lia tramite un bot Telegram (privato)
