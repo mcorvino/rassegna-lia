@@ -344,6 +344,8 @@ def _openrouter(llm: dict, system: str, user: str, max_tokens: int) -> tuple[str
     }
     if o.get("fallback_models"):
         body["models"] = [o["model"], *o["fallback_models"]]
+    if o.get("json_mode", True):          # tutte le chiamate si aspettano un oggetto JSON
+        body["response_format"] = {"type": "json_object"}
     for attempt in range(3):
         r = requests.post(
             "https://openrouter.ai/api/v1/chat/completions",

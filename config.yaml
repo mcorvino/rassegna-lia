@@ -79,9 +79,10 @@ llm:
     model: "claude-sonnet-5-5"
   openrouter:
     # Qualsiasi modello del catalogo: copia l'ID esatto da https://openrouter.ai/models
-    model: "anthropic/claude-sonnet-5.5"
+    model: "mistralai/mistral-large-4-0"
     # fallback, provati in ordine se il primo non risponde
-    fallback_models: ["mistralai/mistral-large-4-0", "openai/gpt-6-sol"]
+    fallback_models: ["anthropic/claude-sonnet-5.5", "openai/gpt-6-sol"]
+    json_mode: true              # chiede al modello una risposta in JSON valido (più affidabile)
 
 tts:
   provider: "google"             # "google" (voci italiane native), "elevenlabs" o "chatterbox_modal"
