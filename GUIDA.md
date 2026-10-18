@@ -232,13 +232,30 @@ Dopo la prova 2 rileggi il copione: se il tono non è quello giusto, ritocca `st
 ### Attivazione
 - Quando la prova 4 ti soddisfa, se finora hai usato il tuo chat ID **sostituisci il Secret
   `TELEGRAM_CHAT_ID` con quello di Lia** (Settings → Secrets → matita accanto al nome).
-- Da quel momento la rassegna parte da sola ogni mattina alle **05:30 ora di Losanna**, tutto l'anno.
-  GitHub ragiona in ora UTC, ignora l'ora legale e a volte ritarda o salta un avvio programmato:
-  per questo il workflow ha tre avvii (03:30, 04:30 e 05:30 UTC) e un piccolo job "orario"
-  lascia proseguire solo il primo che arriva dopo le 05:25 locali, se quel giorno la rassegna
-  non è già partita. Nella tab Actions vedrai quindi anche dei run "saltati": è normale.
-- Per cambiare orario: in `.github/workflows/rassegna.yml` modifica le righe `cron`
-  e la soglia `0525` nel job `orario`.
+- **Avvio puntuale alle 05:30 (consigliato).** GitHub ritarda spesso gli avvii programmati,
+  anche di ore, soprattutto sui repository nuovi. Per partire puntuali si usa un timer esterno gratuito
+  che ogni mattina "preme" il pulsante Run workflow al posto tuo:
+  1. **Token GitHub**: [github.com/settings/personal-access-tokens/new](https://github.com/settings/personal-access-tokens/new)
+     → *Fine-grained token* → nome `cron-rassegna`, scadenza a scelta (es. 1 anno)
+     → *Repository access*: **Only select repositories** → `rassegna-lia`
+     → *Permissions → Repository permissions → Actions*: **Read and write** → **Generate token** e copialo.
+     Il token può solo avviare workflow di questo repository.
+  2. **Timer**: crea un account gratuito su [cron-job.org](https://cron-job.org) → **Create cronjob**:
+     - *URL*: `https://api.github.com/repos/mcorvino/rassegna-lia/actions/workflows/rassegna.yml/dispatches`
+     - *Execution schedule*: ogni giorno alle **05:30**, con fuso orario **Europe/Zurich**
+       (si imposta nelle opzioni del job o del profilo: così l'ora legale è gestita da sola)
+     - *Advanced → Request method*: **POST**
+     - *Advanced → Headers*:
+       - `Authorization` = `Bearer IL_TUO_TOKEN`
+       - `Accept` = `application/vnd.github+json`
+       - `X-GitHub-Api-Version` = `2022-11-28`
+     - *Advanced → Request body*: `{"ref":"main","inputs":{"mode":"full"}}`
+     - Salva, poi usa **Test run**: GitHub risponde `204` e in Actions compare un run "Rassegna full".
+- **Riserva automatica.** Il workflow ha anche tre avvii programmati di GitHub (03:30, 04:30 e 05:30 UTC).
+  Quando arrivano, anche in ritardo, un piccolo job "orario" li fa proseguire solo se quel giorno la
+  rassegna non è ancora partita e sono tra le 05:25 e le 13:00 di Losanna; altrimenti si fermano subito
+  (run "saltati" in Actions, senza costi). Conta anche un avvio manuale o dal timer in modalità `full`.
+- Per cambiare orario: cambialo su cron-job.org (e, se vuoi, le soglie `0525`/`1300` nel job `orario`).
 - Per mettere in pausa: **Actions → Rassegna quotidiana → ⋯ → Disable workflow**.
 
 ---
@@ -272,6 +289,7 @@ Apri il run fallito nella tab Actions e leggi le ultime righe del log.
 |---|---|
 | GitHub Actions | di norma gratis: ogni run dura pochi minuti e rientra nei minuti inclusi nel piano |
 | Telegram | gratis |
+| Timer cron-job.org | gratis |
 | Testo con LLM (Claude o OpenRouter) | ~3–4 franchi al mese con Claude Sonnet (gli articoli completi aumentano il testo in ingresso) |
 | Voce con ElevenLabs | secondo il piano scelto (verifica i crediti per circa 200.000 caratteri al mese) |
 | Voce Google (Chirp 3 HD) | gratis entro 1 milione di caratteri al mese (~400.000 usati con 15 minuti al giorno) |

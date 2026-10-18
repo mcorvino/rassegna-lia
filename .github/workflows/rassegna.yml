@@ -2,12 +2,11 @@ name: Rassegna quotidiana
 run-name: "Rassegna ${{ inputs.mode || 'programmata' }}"
 
 on:
+  # Avvio principale: un timer esterno (cron-job.org) chiama "workflow_dispatch" alle 05:30
+  # ora di Losanna (vedi GUIDA.md). Gli avvii programmati di GitHub qui sotto sono solo una
+  # riserva: GitHub li ritarda anche di ore. Il job "orario" fa partire una riserva solo se
+  # quel giorno la rassegna non è ancora partita e sono tra le 05:25 e le 13:00 locali.
   schedule:
-    # Obiettivo: 05:30 a Losanna tutto l'anno. GitHub usa l'ora UTC e ignora l'ora legale,
-    # quindi ci sono più avvii e il job "orario" lascia proseguire solo il primo valido
-    # (dopo le 05:25 locali e se oggi la rassegna non è già partita):
-    #   03:30 UTC = 05:30 d'estate (CEST)   ·   04:30 UTC = 05:30 d'inverno (CET)
-    #   05:30 UTC = riserva, se GitHub ha saltato gli avvii precedenti
     - cron: "30 3 * * *"
     - cron: "30 4 * * *"
     - cron: "30 5 * * *"
@@ -45,7 +44,7 @@ jobs:
           run=false
           if [ "$EVENT" != "schedule" ]; then
             run=true                              # avvio manuale: sempre
-          elif [ "$now" -ge 0525 ] && [ "$now" -lt 1000 ]; then
+          elif [ "$now" -ge 0525 ] && [ "$now" -lt 1300 ]; then
             # GitHub a volte ritarda o salta un avvio programmato: parte il primo che
             # arriva dopo le 05:25, a patto che oggi la rassegna non sia già partita
             # (conta anche un avvio manuale in modalità "full").
