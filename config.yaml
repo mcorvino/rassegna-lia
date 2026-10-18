@@ -83,6 +83,9 @@ llm:
     # fallback, provati in ordine se il primo non risponde
     fallback_models: ["anthropic/claude-sonnet-5.5", "openai/gpt-6-sol"]
     json_mode: true              # chiede al modello una risposta in JSON valido (più affidabile)
+    # Ragionamento nascosto dei modelli "reasoning" (Mistral Large 4 lo attiva di default a "high"):
+    # consuma token e minuti senza migliorare una rassegna. "none" lo disattiva; "high" lo riattiva.
+    reasoning_effort: "none"
 
 tts:
   provider: "google"             # "google" (voci italiane native), "elevenlabs" o "chatterbox_modal"

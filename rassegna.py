@@ -168,11 +168,18 @@ con i gruppi nell'ordine in cui vanno raccontati."""
     sources = [{k: n[k] for k in ("id", "categoria", "fonte", "titolo", "sommario")} for n in news]
     user = (f"Oggi è {today_label()}. Notizie delle ultime ore:\n\n"
             + json.dumps(sources, ensure_ascii=False, indent=1))
-    data = parse_json(complete(cfg["llm"], system, user, max_tokens=2000))
+    raw = complete(cfg["llm"], system, user, max_tokens=4000)
+    data = parse_json(raw)
     known = {n["id"] for n in news}
+    if data:
+        lists = [g.get("ids", []) for g in data.get("selezione", [])]
+    else:   # risposta incompleta: recupero comunque i gruppi di id già scritti
+        lists = [re.findall(r'"(n\d+)"', m) for m in re.findall(r'"ids"\s*:\s*\[([^\]]*)\]', raw)]
+        if lists:
+            log(f"  ! selezione incompleta: recuperati {len(lists)} gruppi")
     groups = []
-    for g in (data or {}).get("selezione", []):
-        ids = [i for i in g.get("ids", []) if i in known]
+    for ids in lists:
+        ids = [i for i in ids if i in known]
         if ids:
             groups.append(ids)
     return groups
@@ -346,6 +353,8 @@ def _openrouter(llm: dict, system: str, user: str, max_tokens: int) -> tuple[str
         body["models"] = [o["model"], *o["fallback_models"]]
     if o.get("json_mode", True):          # tutte le chiamate si aspettano un oggetto JSON
         body["response_format"] = {"type": "json_object"}
+    if o.get("reasoning_effort"):         # "none" = niente ragionamento nascosto (consuma token e tempo)
+        body["reasoning"] = {"effort": o["reasoning_effort"]}
     for attempt in range(3):
         r = requests.post(
             "https://openrouter.ai/api/v1/chat/completions",
@@ -359,9 +368,16 @@ def _openrouter(llm: dict, system: str, user: str, max_tokens: int) -> tuple[str
                 log(f"  ! OpenRouter: {data['error']}")
             else:
                 choice = data["choices"][0]
-                log(f"  modello usato: {data.get('model', o['model'])}")
-                return ((choice["message"]["content"] or "").strip(),
-                        choice.get("finish_reason") == "length")
+                content = (choice["message"].get("content") or "").strip()
+                usage = data.get("usage") or {}
+                reasoning = (usage.get("completion_tokens_details") or {}).get("reasoning_tokens") or 0
+                log(f"  modello usato: {data.get('model', o['model'])} "
+                    f"({usage.get('completion_tokens', '?')} token in uscita"
+                    + (f", di cui {reasoning} di ragionamento)" if reasoning else ")"))
+                truncated = choice.get("finish_reason") == "length"
+                if truncated:
+                    log(f"  ! testo ricevuto prima del taglio: {len(content)} caratteri")
+                return content, truncated
         else:
             log(f"  ! OpenRouter {r.status_code}: {r.text[:200]}")
         time.sleep(5 * (attempt + 1))
