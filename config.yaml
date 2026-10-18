@@ -4,7 +4,7 @@
 
 podcast:
   title: "Il caffè delle notizie"
-  listener: "Consiglietta"       # usato solo nel PDF ("Per ...")
+  listener: "Lia"                # intestazione del PDF ("Per Lia") e scelta dei temi; non viene nominata nell'audio
   language: "italiano"
   target_minutes: 15             # durata indicativa (~150 parole al minuto)
   words_per_story: "200-300"     # parole per ogni notizia principale
