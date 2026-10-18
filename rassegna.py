@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Rassegna stampa quotidiana per Lia, letta con la tua voce clonata.
+"""Rassegna stampa quotidiana per Lia, letta da una voce sintetica professionale.
 
-Pipeline: RSS -> Claude (selezione + copione) -> ElevenLabs (audio) -> Telegram / feed podcast.
+Pipeline: RSS -> LLM sceglie le notizie -> testo completo degli articoli -> LLM scrive copione e
+approfondimenti -> sintesi vocale (Google, ElevenLabs o Chatterbox) -> Telegram / feed podcast.
 
 Variabili d'ambiente richieste:
-  ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID
   ANTHROPIC_API_KEY  oppure  OPENROUTER_API_KEY (secondo llm.provider)
+  GOOGLE_TTS_API_KEY                           (se tts.provider = google)
+  ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID      (se tts.provider = elevenlabs)
+  MODAL_TOKEN_ID, MODAL_TOKEN_SECRET           (se tts.provider = chatterbox_modal)
   TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID         (se delivery.telegram)
   PAGES_BASE_URL                               (se delivery.podcast_feed)
 
@@ -14,10 +17,12 @@ Uso:
   python rassegna.py --script-only   # solo il copione (nessun costo TTS)
   python rassegna.py --no-send       # genera l'MP3 ma non lo invia
   python rassegna.py --test-telegram # verifica solo il bot Telegram
+  python rassegna.py --test-voce     # elenca le voci italiane Google e genera un audio di prova
 """
 from __future__ import annotations
 
 import argparse
+import base64
 import calendar
 import html
 import json
@@ -141,35 +146,122 @@ def parse_json(text: str) -> dict | None:
         return None
 
 
+# ── 2a. Selezione delle notizie ──────────────────────────────────────────────
+
+def select_stories(cfg: dict, news: list[dict]) -> list[list[str]]:
+    """Prima chiamata (leggera): sceglie le notizie dai soli titoli e sommari.
+
+    Restituisce una lista di gruppi di id, nell'ordine della scaletta; ogni gruppo
+    è un fatto (anche coperto da più fonti)."""
+    system = f"""Sei il caporedattore di una rassegna stampa radiofonica in {cfg['podcast']['language']}.
+Dalle notizie fornite scegli quelle da raccontare oggi, seguendo la scaletta.
+
+SCALETTA
+{build_plan(cfg, news)}
+
+Preferisci i fatti più importanti e con conseguenze concrete; evita doppioni
+(se più fonti parlano dello stesso fatto, mettile nello stesso gruppo).
+
+Rispondi SOLO con un oggetto JSON valido:
+{{"selezione": [{{"categoria": "italia", "ids": ["n3", "n17"]}}]}}
+con i gruppi nell'ordine in cui vanno raccontati."""
+    sources = [{k: n[k] for k in ("id", "categoria", "fonte", "titolo", "sommario")} for n in news]
+    user = (f"Oggi è {today_label()}. Notizie delle ultime ore:\n\n"
+            + json.dumps(sources, ensure_ascii=False, indent=1))
+    data = parse_json(complete(cfg["llm"], system, user, max_tokens=2000))
+    known = {n["id"] for n in news}
+    groups = []
+    for g in (data or {}).get("selezione", []):
+        ids = [i for i in g.get("ids", []) if i in known]
+        if ids:
+            groups.append(ids)
+    return groups
+
+
+def article_text(url: str, max_chars: int) -> str:
+    """Testo completo dell'articolo (vuoto se la pagina non si legge)."""
+    if not url:
+        return ""
+    try:
+        import trafilatura
+
+        r = requests.get(url, timeout=20, headers={"User-Agent": "Mozilla/5.0 (rassegna-lia)"})
+        r.raise_for_status()
+        text = trafilatura.extract(r.text, include_comments=False, include_tables=False,
+                                   favor_precision=True) or ""
+    except Exception as e:
+        log(f"  ! articolo non leggibile ({url[:60]}…): {e}")
+        return ""
+    return re.sub(r"\n{3,}", "\n\n", text).strip()[:max_chars]
+
+
+def gather_articles(cfg: dict, news: list[dict], groups: list[list[str]]) -> list[dict]:
+    """Per le notizie scelte scarica il testo completo degli articoli."""
+    by_id = {n["id"]: n for n in news}
+    max_chars = cfg.get("article_max_chars", 6000)
+    chosen, ok = [], 0
+    for ids in groups:
+        for i in ids[:2]:                         # al massimo due fonti per fatto
+            n = dict(by_id[i])
+            n["testo"] = article_text(n.get("link", ""), max_chars)
+            ok += bool(n["testo"])
+            chosen.append(n)
+    log(f"  testo completo letto per {ok}/{len(chosen)} articoli")
+    return chosen
+
+
+# ── 2b. Copione ──────────────────────────────────────────────────────────────
+
 def write_script(cfg: dict, news: list[dict]) -> tuple[str, list[dict]]:
     """Restituisce (copione da leggere, notizie scelte con approfondimento e link)."""
     p = cfg["podcast"]
     words = p["target_minutes"] * 150
-    system = f"""Scrivi il copione di una rassegna stampa audio personale, in {p['language']}.
-La legge {p['host']} con la propria voce (sintetizzata) per {p['listener']}. Scrivi in prima persona, come {p['host']}.
+
+    groups = select_stories(cfg, news) if cfg.get("full_articles", True) else []
+    if groups:
+        log(f"  scelte {len(groups)} notizie, leggo gli articoli completi…")
+        sources = [{k: n.get(k, "") for k in ("id", "categoria", "fonte", "titolo", "sommario", "testo")}
+                   for n in gather_articles(cfg, news, groups)]
+        material = "Ecco le notizie scelte, in ordine di scaletta, con il testo completo degli articoli"
+    else:
+        if cfg.get("full_articles", True):
+            log("  ! selezione non riuscita: scrivo dai soli sommari")
+        sources = [{k: n[k] for k in ("id", "categoria", "fonte", "titolo", "sommario")} for n in news]
+        material = "Ecco le notizie delle ultime ore (solo titoli e sommari)"
+
+    system = f"""Sei un giornalista radiofonico esperto. Scrivi il copione di una rassegna stampa
+in {p['language']}, letta da una voce professionale. È una rassegna personale per {p['listener']}
+solo nella scelta dei temi: il tono è quello di un notiziario, neutro e distaccato.
 
 STILE
 {p['style']}
 
-NOTE PERSONALI (usale con naturalezza, non ogni volta)
+CHI ASCOLTA (serve solo a scegliere e contestualizzare; niente riferimenti personali nel testo)
 {p.get('personal_notes', '')}
 
 SCALETTA
 {build_plan(cfg, news)}
 
-REGOLE
-- Circa {words} parole in tutto.
-- Le notizie arrivano raggruppate per categoria (campo "categoria"): una notizia sta nella sezione della sua categoria.
-- Riformula sempre con parole tue: niente frasi copiate dagli articoli.
-- Cita la fonte in modo naturale ("secondo l'ANSA...").
-- Testo pensato per l'ascolto: frasi brevi, numeri scritti come si pronunciano, niente sigle oscure.
-- Nel copione le sigle vanno scritte come si pronunciano in italiano: quelle lette lettera per lettera
-  diventano "ci-gi-i-elle" (CGIL), "u-e" (UE), "pi-di" (PD), "u-esse-a" (USA); quelle lette come una parola
-  si scrivono con la sola iniziale maiuscola: Nato, Ansa, Istat, Onu, Inps. Nel campo "approfondimento"
-  (che è testo scritto) usa invece le sigle normali.
-- Solo testo parlato: niente titoli, elenchi puntati, emoji, markdown o indicazioni di regia.
-- Separa i blocchi con una riga vuota.
-- Non inventare fatti che non sono nelle notizie fornite.
+APPROFONDIMENTO
+- Lunghezza totale: circa {words} parole. Usale per approfondire, non per aggiungere notizie.
+- Ogni notizia principale occupa {p.get('words_per_story', '200-300')} parole: il fatto (chi, cosa, quando, dove),
+  i dettagli rilevanti dall'articolo (cifre, dichiarazioni riportate, decisioni), il contesto e gli antefatti,
+  le posizioni delle parti in causa, cosa succede adesso e perché conta.
+- Per il contesto generale (cos'è un'istituzione, com'è nata una vicenda) puoi usare conoscenze consolidate;
+  fatti, cifre, date e citazioni del giorno devono venire SOLO dagli articoli forniti. Non inventare nulla.
+- Se un articolo è povero di dettagli, racconta meno piuttosto che riempire con supposizioni.
+
+REGOLE DI SCRITTURA PER L'ASCOLTO
+- Apertura: un saluto neutro con la data e un breve sommario dei titoli. Chiusura: un congedo breve e neutro.
+- Terza persona, registro giornalistico; niente "io", niente commenti personali o emotivi.
+- Le sezioni sono introdotte da un passaggio parlato chiaro (es. "Passiamo alla Svizzera.").
+- Riformula sempre con parole tue: niente frasi copiate dagli articoli. Cita la fonte in modo naturale.
+- Frasi di lunghezza media, chiare; numeri, date e importi scritti come si pronunciano
+  ("tre virgola cinque per cento", "due miliardi di euro").
+- Sigle nel copione scritte come si pronunciano: lettera per lettera "ci-gi-i-elle" (CGIL), "pi-di" (PD),
+  "u-e" (UE); come parola con la sola iniziale maiuscola: Nato, Istat, Onu, Inps.
+  Nel campo "approfondimento" (testo scritto) usa invece le sigle normali.
+- Solo testo parlato: niente titoli, elenchi, emoji, markdown o indicazioni di regia. Blocchi separati da una riga vuota.
 
 FORMATO DI RISPOSTA
 Rispondi SOLO con un oggetto JSON valido, senza altro testo:
@@ -177,14 +269,12 @@ Rispondi SOLO con un oggetto JSON valido, senza altro testo:
   "copione": "il testo parlato completo, paragrafi separati da \\n\\n",
   "notizie": [
     {{"ids": ["n3"], "categoria": "italia", "titolo": "titolo breve scritto da te",
-      "approfondimento": "4-6 frasi con parole tue: contesto, fatti principali, perché conta"}}
+      "approfondimento": "8-12 frasi con parole tue: fatti, dettagli, contesto, posizioni, prossimi passi"}}
   ]
 }}
-In "notizie" elenca, nello stesso ordine del copione, tutte e sole le notizie che hai raccontato.
-"ids" sono gli id delle notizie fornite su cui si basa (anche più di uno se fonti diverse parlano dello stesso fatto).
-Le notizie fornite servono solo come fonte: l'approfondimento deve restare fedele a quanto riportato, senza aggiungere fatti."""
-    sources = [{k: n[k] for k in ("id", "categoria", "fonte", "titolo", "sommario")} for n in news]
-    user = (f"Oggi è {today_label()}. Ecco le notizie delle ultime ore in formato JSON:\n\n"
+In "notizie" elenca, nello stesso ordine del copione, tutte e sole le notizie raccontate.
+"ids" sono gli id delle notizie fornite su cui si basa."""
+    user = (f"Oggi è {today_label()}. {material}, in formato JSON:\n\n"
             + json.dumps(sources, ensure_ascii=False, indent=1))
 
     raw = complete(cfg["llm"], system, user)
@@ -211,35 +301,44 @@ def llm_label(llm: dict) -> str:
     return f"{provider}:{llm[provider]['model']}"
 
 
-def complete(llm: dict, system: str, user: str) -> str:
-    """Chiama il provider LLM scelto in config.yaml e restituisce il testo."""
+def complete(llm: dict, system: str, user: str, max_tokens: int | None = None) -> str:
+    """Chiama il provider LLM scelto in config.yaml e restituisce il testo.
+
+    Se la risposta viene tagliata per limite di lunghezza, riprova una volta con un limite doppio."""
     provider = llm.get("provider", "anthropic")
-    if provider == "anthropic":
-        return _anthropic(llm, system, user)
-    if provider == "openrouter":
-        return _openrouter(llm, system, user)
-    sys.exit(f"Provider LLM sconosciuto: {provider} (usa 'anthropic' o 'openrouter')")
+    call = {"anthropic": _anthropic, "openrouter": _openrouter}.get(provider)
+    if not call:
+        sys.exit(f"Provider LLM sconosciuto: {provider} (usa 'anthropic' o 'openrouter')")
+    limit = max_tokens or llm["max_tokens"]
+    text, truncated = call(llm, system, user, limit)
+    if truncated:
+        log(f"  ! risposta troncata a {limit} token: riprovo con {limit * 2}")
+        text, truncated = call(llm, system, user, limit * 2)
+        if truncated:
+            log("  ! risposta ancora troncata: aumenta llm.max_tokens in config.yaml")
+    return text
 
 
-def _anthropic(llm: dict, system: str, user: str) -> str:
+def _anthropic(llm: dict, system: str, user: str, max_tokens: int) -> tuple[str, bool]:
     import anthropic  # importato solo se serve
 
     client = anthropic.Anthropic(api_key=env("ANTHROPIC_API_KEY"))
     msg = client.messages.create(
         model=llm["anthropic"]["model"],
-        max_tokens=llm["max_tokens"],
+        max_tokens=max_tokens,
         system=system,
         messages=[{"role": "user", "content": user}],
     )
-    return "".join(b.text for b in msg.content if b.type == "text").strip()
+    text = "".join(b.text for b in msg.content if b.type == "text").strip()
+    return text, msg.stop_reason == "max_tokens"
 
 
-def _openrouter(llm: dict, system: str, user: str) -> str:
+def _openrouter(llm: dict, system: str, user: str, max_tokens: int) -> tuple[str, bool]:
     """OpenRouter espone un'API compatibile OpenAI (chat/completions)."""
     o = llm["openrouter"]
     body = {
         "model": o["model"],
-        "max_tokens": llm["max_tokens"],
+        "max_tokens": max_tokens,
         "messages": [{"role": "system", "content": system},
                      {"role": "user", "content": user}],
     }
@@ -251,14 +350,16 @@ def _openrouter(llm: dict, system: str, user: str) -> str:
             headers={"Authorization": f"Bearer {env('OPENROUTER_API_KEY')}",
                      "Content-Type": "application/json",
                      "X-Title": "Rassegna Lia"},
-            json=body, timeout=180)
+            json=body, timeout=300)
         if r.ok:
             data = r.json()
             if "error" in data:
                 log(f"  ! OpenRouter: {data['error']}")
             else:
+                choice = data["choices"][0]
                 log(f"  modello usato: {data.get('model', o['model'])}")
-                return (data["choices"][0]["message"]["content"] or "").strip()
+                return ((choice["message"]["content"] or "").strip(),
+                        choice.get("finish_reason") == "length")
         else:
             log(f"  ! OpenRouter {r.status_code}: {r.text[:200]}")
         time.sleep(5 * (attempt + 1))
@@ -333,12 +434,69 @@ def synthesize(cfg: dict, text: str, dest: Path) -> None:
     """Sceglie il motore vocale indicato in config.yaml (tts.provider)."""
     text = for_speech(text, cfg["tts"])
     (dest.with_suffix(".parlato.txt")).write_text(text, encoding="utf-8")  # cosa legge davvero la voce
-    provider = cfg["tts"].get("provider", "elevenlabs")
+    provider = cfg["tts"].get("provider", "google")
+    if provider == "google":
+        return _google_tts(cfg, text, dest)
     if provider == "elevenlabs":
         return _elevenlabs(cfg, text, dest)
     if provider == "chatterbox_modal":
         return _chatterbox_modal(cfg, text, dest)
-    sys.exit(f"Provider TTS sconosciuto: {provider} (usa 'elevenlabs' o 'chatterbox_modal')")
+    sys.exit(f"Provider TTS sconosciuto: {provider} (usa 'google', 'elevenlabs' o 'chatterbox_modal')")
+
+
+GOOGLE_TTS = "https://texttospeech.googleapis.com/v1"
+
+
+def _google_tts(cfg: dict, text: str, dest: Path) -> None:
+    """Google Cloud Text-to-Speech (voci italiane native). Serve GOOGLE_TTS_API_KEY."""
+    g = cfg["tts"].get("google", {})
+    voice = g.get("voice", "it-IT-Chirp3-HD-Charon")
+    # limite API: 5000 byte per richiesta -> blocchi di ~2500 caratteri, divisi tra frasi
+    parts = chunks(text, limit=g.get("chunk_chars", 2500))
+    audio = b""
+    for i, part in enumerate(parts):
+        body = {
+            "input": {"text": part},
+            "voice": {"languageCode": "-".join(voice.split("-")[:2]), "name": voice},
+            "audioConfig": {"audioEncoding": "MP3", "speakingRate": g.get("speaking_rate", 1.0)},
+        }
+        for attempt in range(3):
+            r = requests.post(f"{GOOGLE_TTS}/text:synthesize",
+                              params={"key": env("GOOGLE_TTS_API_KEY")}, json=body, timeout=120)
+            if r.ok:
+                break
+            log(f"  ! Google TTS {r.status_code}: {r.text[:300]}")
+            if r.status_code in (400, 403):      # errore di configurazione: inutile riprovare
+                sys.exit("Sintesi vocale Google fallita: controlla chiave API e nome della voce.")
+            time.sleep(5 * (attempt + 1))
+        else:
+            sys.exit("Sintesi vocale Google fallita.")
+        audio += base64.b64decode(r.json()["audioContent"])
+        log(f"  blocco audio {i + 1}/{len(parts)}")
+    dest.write_bytes(audio)
+    log(f"  voce: {voice}")
+
+
+def test_voice(cfg: dict) -> None:
+    """Elenca le voci italiane disponibili su Google e genera output/prova_voce.mp3."""
+    r = requests.get(f"{GOOGLE_TTS}/voices", params={"languageCode": "it-IT",
+                                                     "key": env("GOOGLE_TTS_API_KEY")}, timeout=30)
+    if not r.ok:
+        sys.exit(f"Google TTS ha risposto {r.status_code}: {r.text[:300]}")
+    voices = sorted(r.json().get("voices", []), key=lambda v: v["name"])
+    log(f"Voci italiane disponibili ({len(voices)}):")
+    for v in voices:
+        if any(t in v["name"] for t in ("Chirp3-HD", "Neural2", "Wavenet", "Studio")):
+            log(f"  {v['name']:<32} {v.get('ssmlGender', '').lower()}")
+    sample = ("Buongiorno. È domenica diciotto ottobre e questa è la rassegna stampa. "
+              "Secondo l'Istat l'inflazione a settembre è scesa all'uno virgola sei per cento. "
+              "La CGIL annuncia uno sciopero generale; la BCE lascia i tassi invariati, "
+              "mentre il cambio tra euro e franco resta stabile a zero virgola novantaquattro. "
+              "Passiamo alla Svizzera: il Consiglio federale ha presentato il preventivo per il prossimo anno.")
+    OUT.mkdir(exist_ok=True)
+    dest = OUT / "prova_voce.mp3"
+    _google_tts(cfg, for_speech(sample, cfg["tts"]), dest)
+    log(f"Audio di prova -> output/{dest.name}")
 
 
 def _chatterbox_modal(cfg: dict, text: str, dest: Path) -> None:
@@ -410,7 +568,7 @@ def send_telegram(cfg: dict, mp3: Path | None, pdf: Path | None) -> None:
         with mp3.open("rb") as f:
             _telegram("sendAudio",
                       {"chat_id": chat, "title": f"{p['title']} — {today_label()}",
-                       "performer": p["host"]},
+                       "performer": p["title"]},
                       {"audio": (mp3.name, f, "audio/mpeg")})
         log("  audio inviato su Telegram")
     if pdf:
@@ -454,7 +612,7 @@ def update_feed(cfg: dict, mp3: Path, script: str) -> None:
     <link>{base}</link>
     <language>it</language>
     <description>Rassegna stampa quotidiana per {html.escape(p['listener'])}</description>
-    <itunes:author>{html.escape(p['host'])}</itunes:author>
+    <itunes:author>{html.escape(p.get('host', p['title']))}</itunes:author>
     <itunes:block>Yes</itunes:block>
 {chr(10).join(items)}
   </channel>
@@ -472,6 +630,8 @@ def main() -> None:
     ap.add_argument("--no-send", action="store_true")
     ap.add_argument("--test-telegram", action="store_true",
                     help="manda solo un messaggio di prova per verificare il bot")
+    ap.add_argument("--test-voce", action="store_true",
+                    help="elenca le voci italiane Google e genera un audio di prova")
     args = ap.parse_args()
 
     cfg = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
@@ -484,6 +644,9 @@ def main() -> None:
             sys.exit(f"Telegram ha risposto {r.status_code}: {r.text[:300]}")
         log("Messaggio di prova inviato ✔")
         return
+    if args.test_voce:
+        test_voice(cfg)
+        return
     OUT.mkdir(exist_ok=True)
     stamp = datetime.now(TZ).strftime("%Y-%m-%d")
 
@@ -492,7 +655,7 @@ def main() -> None:
     if not news:
         sys.exit("Nessuna notizia raccolta: controlla le fonti in config.yaml.")
 
-    log(f"Scrivo il copione con {llm_label(cfg['llm'])} ({len(news)} notizie)…")
+    log(f"Scelgo le notizie e scrivo il copione con {llm_label(cfg['llm'])} ({len(news)} notizie)…")
     script, stories = write_script(cfg, news)
     (OUT / f"{stamp}.txt").write_text(script, encoding="utf-8")
     (OUT / f"{stamp}.json").write_text(json.dumps(stories, ensure_ascii=False, indent=1),
@@ -509,7 +672,7 @@ def main() -> None:
         print("\n" + script)
         return
 
-    log("Genero l'audio con la tua voce…")
+    log(f"Genero l'audio ({cfg['tts'].get('provider', 'google')})…")
     mp3 = OUT / f"{stamp}.mp3"
     synthesize(cfg, script, mp3)
     log(f"  {mp3.stat().st_size / 1e6:.1f} MB -> output/{mp3.name}")

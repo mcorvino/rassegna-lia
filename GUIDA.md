@@ -12,7 +12,7 @@ la rassegna stampa letta con la tua voce, più un PDF con gli approfondimenti e 
 | 2 | Personalizzi `config.yaml` | 10 min |
 | 3 | Crei il bot Telegram e trovi il chat ID di Lia | 10 min |
 | 4 | Prendi la chiave del modello linguistico (LLM) | 5 min |
-| 5 | Cloni la tua voce (ElevenLabs **oppure** open source su Modal) | 20–30 min |
+| 5 | Scegli la voce: italiana di Google (consigliata), oppure clonata (ElevenLabs / Modal) | 15–30 min |
 | 6 | Inserisci le chiavi nei Secrets di GitHub | 5 min |
 | 7 | Fai le 4 prove in ordine e attivi la rassegna | 15 min |
 
@@ -119,11 +119,31 @@ Il costo del testo è di pochi centesimi al giorno.
 
 ---
 
-## Fase 5 — La tua voce
+## Fase 5 — La voce
 
-Scegli **una** delle due strade e imposta `tts.provider` in `config.yaml`.
+Scegli **una** strada e imposta `tts.provider` in `config.yaml`.
 
-### Come registrare (vale per entrambe)
+### Strada consigliata — Voce italiana di Google (`provider: "google"`)
+Voci italiane native e professionali, con pronuncia affidabile (sigle, numeri, "euro").
+Il livello gratuito di Google copre 1 milione di caratteri al mese per le voci Chirp 3 HD:
+una rassegna di 15 minuti al giorno ne usa circa 400.000.
+
+1. Vai su [console.cloud.google.com](https://console.cloud.google.com) e crea un progetto (es. `rassegna`).
+   Google chiede di collegare un account di fatturazione anche per usare la quota gratuita.
+2. Cerca **Cloud Text-to-Speech API** nella barra in alto e clicca **Abilita**.
+3. **API e servizi → Credenziali → Crea credenziali → Chiave API**. Copia la chiave.
+4. Clicca sulla chiave appena creata → **Limitazioni API → Limita chiave** → seleziona solo
+   *Cloud Text-to-Speech API* → **Salva**. Così, se la chiave finisse in mani sbagliate, serve solo a questo.
+5. (Consigliato) **Fatturazione → Budget e avvisi**: crea un budget di 5 franchi con avviso via email.
+6. Aggiungi il Secret `GOOGLE_TTS_API_KEY` su GitHub (Fase 6).
+7. Avvia il workflow con mode `test-voce`: nel log trovi l'elenco delle voci italiane disponibili
+   e negli Artifacts `prova_voce.mp3`, una frase di prova con sigle, numeri ed euro.
+   Per cambiare voce modifica `tts.google.voice` in `config.yaml` (es. `it-IT-Chirp3-HD-Kore` per una voce femminile)
+   e rilancia `test-voce`.
+
+Le strade A e B qui sotto servono solo se vuoi una voce clonata (la tua o un'altra).
+
+### Come registrare (solo per le voci clonate)
 - Stanza silenziosa, niente musica o TV, telefono in modalità aereo.
 - Microfono sempre alla stessa distanza (un buon auricolare con microfono va meglio del microfono del portatile).
 - Leggi ad alta voce **un vero articolo di giornale**, con il tono caldo che vuoi nella rassegna:
@@ -185,6 +205,7 @@ Crea un Secret per ogni riga (nome esatto, maiuscole comprese; nel valore niente
 | `ELEVENLABS_VOICE_ID` | ID della tua voce | se `tts.provider: elevenlabs` |
 | `MODAL_TOKEN_ID` | token id Modal | se `tts.provider: chatterbox_modal` |
 | `MODAL_TOKEN_SECRET` | token secret Modal | se `tts.provider: chatterbox_modal` |
+| `GOOGLE_TTS_API_KEY` | chiave API di Google Cloud | se `tts.provider: google` |
 
 Fatto questo, cancella la nota temporanea con le chiavi.
 
@@ -201,6 +222,7 @@ Fai le prove **in quest'ordine**: ognuna verifica un pezzo in più.
 |---|---|---|---|
 | 1 | `test-telegram` | bot e chat ID | un messaggio "Prova riuscita!" su Telegram |
 | 2 | `script-only` | fonti, LLM, PDF | nel log il copione; in fondo alla pagina del run, sotto **Artifacts**, uno zip con copione e PDF |
+| 2b | `test-voce` | la voce Google | nel log l'elenco delle voci italiane; negli Artifacts `prova_voce.mp3` |
 | 3 | `no-send` | anche la voce | negli Artifacts c'è l'MP3: ascoltalo |
 | 4 | `full` | tutto | audio + PDF arrivano su Telegram |
 
@@ -250,8 +272,9 @@ Apri il run fallito nella tab Actions e leggi le ultime righe del log.
 |---|---|
 | GitHub Actions | di norma gratis: ogni run dura pochi minuti e rientra nei minuti inclusi nel piano |
 | Telegram | gratis |
-| Testo con LLM (Claude o OpenRouter) | pochi franchi |
+| Testo con LLM (Claude o OpenRouter) | ~3–4 franchi al mese con Claude Sonnet (gli articoli completi aumentano il testo in ingresso) |
 | Voce con ElevenLabs | secondo il piano scelto (verifica i crediti per circa 200.000 caratteri al mese) |
+| Voce Google (Chirp 3 HD) | gratis entro 1 milione di caratteri al mese (~400.000 usati con 15 minuti al giorno) |
 | Voce con Chatterbox su Modal | pochi dollari, di solito coperti dai crediti gratuiti mensili di Modal |
 
 Controlla sui siti dei fornitori i prezzi aggiornati.

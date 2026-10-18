@@ -4,24 +4,21 @@
 
 podcast:
   title: "Il caffè delle notizie"
-  host: "Michele"            # come ti presenti nel podcast
-  listener: "Consiglietta"
+  listener: "Consiglietta"       # usato solo nel PDF ("Per ...")
   language: "italiano"
-  target_minutes: 7              # durata indicativa (~150 parole al minuto)
-  # Tono e temi: qui sta la parte personale. Scrivi come le parleresti tu.
+  target_minutes: 15             # durata indicativa (~150 parole al minuto)
+  words_per_story: "200-300"     # parole per ogni notizia principale
+  # Tono: un giornalista che legge una rassegna stampa, neutro e dettagliato.
   style: |
-    Registro da giornale radio di qualità: chiaro, sobrio, professionale e informato.
-    Il tocco personale sta SOLO in apertura e in chiusura:
-    - apertura: un saluto breve e tenero (una o due frasi), poi si entra subito nelle notizie;
-    - chiusura: un congedo affettuoso altrettanto breve (una o due frasi).
-    Nel corpo della rassegna: niente vezzeggiativi, niente frasi sdolcinate o ammiccanti,
-    niente commenti emotivi o battute; punti esclamativi solo se davvero necessari.
-    Passaggi tra le sezioni puliti e neutri, come farebbe un conduttore radiofonico.
-    Per ogni notizia: il fatto, il contesto essenziale e perché conta.
+    Registro da giornale radio di qualità: chiaro, neutro, distaccato e dettagliato.
+    Nessun tono affettuoso o confidenziale, nessun riferimento personale a chi ascolta.
+    Niente commenti emotivi, battute o giudizi; punti esclamativi solo nelle citazioni.
+    Passaggi tra le sezioni puliti, come farebbe un conduttore radiofonico.
     Evita dettagli crudi su cronaca nera e guerre: informa con misura e rispetto.
-  # Battute, riferimenti di famiglia, cose da citare ogni tanto (facoltativo)
+  # Contesto su chi ascolta: serve solo a scegliere e contestualizzare le notizie
+  # (es. spiegare l'impatto per chi vive in Svizzera), non a fare riferimenti personali.
   personal_notes: |
-    Viviamo a Losanna.
+    Vive a Losanna, in Svizzera romanda; è italiana.
 
 # ─────────────────────────────────────────────
 #  Categorie: l'ordine qui è l'ordine nel podcast.
@@ -72,10 +69,12 @@ feeds:
 
 max_items_per_feed: 15
 hours_back: 24
+full_articles: true        # legge il testo completo degli articoli scelti (più contesto e dettagli)
+article_max_chars: 6000    # caratteri massimi per articolo passati al modello
 
 llm:
   provider: "openrouter"         # "anthropic" (API Claude) oppure "openrouter"
-  max_tokens: 4000
+  max_tokens: 16000              # se la risposta viene tagliata, il programma riprova con il doppio
   anthropic:
     model: "claude-sonnet-5-5"
   openrouter:
@@ -85,7 +84,13 @@ llm:
     fallback_models: ["mistralai/mistral-large-4-0", "openai/gpt-6-sol"]
 
 tts:
-  provider: "chatterbox_modal"         # "elevenlabs" oppure "chatterbox_modal" (open source su GPU Modal)
+  provider: "google"             # "google" (voci italiane native), "elevenlabs" o "chatterbox_modal"
+  google:
+    # Elenco delle voci: avvia il workflow con mode "test-voce". Esempi: it-IT-Chirp3-HD-Charon (maschile),
+    # it-IT-Chirp3-HD-Kore (femminile); alternative più economiche: it-IT-Neural2-*, it-IT-Wavenet-*.
+    voice: "it-IT-Chirp3-HD-Charon"
+    speaking_rate: 1.0           # 0.9 = più lento, 1.1 = più veloce
+    chunk_chars: 2500            # limite API: 5000 byte per richiesta
   elevenlabs:
     model_id: "eleven_multilingual_v2"
     output_format: "mp3_44100_128"
@@ -97,7 +102,7 @@ tts:
     exaggeration: 0.5            # espressività (0.25 piatta – 1.0 teatrale)
     cfg_weight: 0.5              # più basso = ritmo più lento e posato
     chunk_chars: 300             # lunghezza dei blocchi di testo
-  # Pronuncia: come leggere sigle e parole difficili (vale per entrambe le voci).
+  # Pronuncia: come leggere sigle e parole difficili (vale per tutte le voci).
   # Sostituzioni esplicite, hanno la precedenza su tutto il resto:
   pronunce:
     CGIL: "ci-gi-i-elle"
