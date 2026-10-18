@@ -125,7 +125,7 @@ tts:
   sigle_automatiche: true        # false = tocca solo le parole elencate in "pronunce"
 
 delivery:
-  telegram: false        # invia audio (e PDF) a Lia tramite un bot Telegram (privato)
+  telegram: true         # invia audio (e PDF) a Lia tramite un bot Telegram (privato)
   pdf: true             # PDF di approfondimento con i link alle fonti
   podcast_feed: false   # pubblica un feed podcast su GitHub Pages (vedi README: privacy!)
   keep_episodes: 14     # quanti episodi tenere nel feed
