@@ -1,4 +1,5 @@
 name: Rassegna quotidiana
+run-name: "Rassegna ${{ inputs.mode || 'programmata' }}"
 
 on:
   schedule:
@@ -46,10 +47,14 @@ jobs:
             run=true                              # avvio manuale: sempre
           elif [ "$now" -ge 0525 ] && [ "$now" -lt 1000 ]; then
             # GitHub a volte ritarda o salta un avvio programmato: parte il primo che
-            # arriva dopo le 05:25, a patto che oggi la rassegna non sia già partita.
+            # arriva dopo le 05:25, a patto che oggi la rassegna non sia già partita
+            # (conta anche un avvio manuale in modalità "full").
             done_today=0
-            for id in $(gh api "repos/$REPO/actions/runs?event=schedule&per_page=20" \
-                          --jq ".workflow_runs[] | select(.id != $RUN_ID) | .id"); do
+            for id in $(gh api "repos/$REPO/actions/runs?per_page=30" \
+                          --jq ".workflow_runs[] | select(.id != $RUN_ID)
+                                | select(.display_title == \"Rassegna programmata\" or .display_title == \"Rassegna full\"
+                                         or .display_title == \"Rassegna quotidiana\")   # run precedenti al run-name
+                                | .id"); do
               started=$(gh api "repos/$REPO/actions/runs/$id" --jq .run_started_at)
               [ "$(TZ=Europe/Zurich date -d "$started" +%F)" = "$today" ] || continue
               n=$(gh api "repos/$REPO/actions/runs/$id/jobs" \
