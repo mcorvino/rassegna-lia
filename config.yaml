@@ -6,15 +6,16 @@ podcast:
   title: "Il caffè delle notizie"
   listener: "Lia"                # intestazione del PDF ("Per Lia") e scelta dei temi; non viene nominata nell'audio
   language: "italiano"
-  target_minutes: 15             # durata indicativa (~150 parole al minuto)
+  target_minutes: 30             # durata indicativa (~150 parole al minuto)
   words_per_story: "200-300"     # parole per ogni notizia principale
-  # Tono: un giornalista che legge una rassegna stampa, neutro e dettagliato.
+  # Tono: un conduttore radiofonico del mattino, informato e simpatico.
   style: |
-    Registro da giornale radio di qualità: chiaro, neutro, distaccato e dettagliato.
-    Nessun tono affettuoso o confidenziale, nessun riferimento personale a chi ascolta.
-    Niente commenti emotivi, battute o giudizi; punti esclamativi solo nelle citazioni.
-    Passaggi tra le sezioni puliti, come farebbe un conduttore radiofonico.
-    Evita dettagli crudi su cronaca nera e guerre: informa con misura e rispetto.
+    Registro da conduttore radiofonico del mattino: informato, brillante e simpatico.
+    Ironia leggera e qualche battuta garbata sulle notizie leggere (politica pittoresca,
+    curiosità, gossip, Royal family); passaggi tra le sezioni vivaci, con un aggancio spiritoso breve.
+    Sulle notizie gravi (guerre, vittime, cronaca nera, malattie) tono serio e rispettoso, senza battute.
+    Niente smancerie né toni affettuosi; i fatti restano precisi e dettagliati.
+    Evita dettagli crudi: informa con misura.
   # Contesto su chi ascolta: serve solo a scegliere e contestualizzare le notizie
   # (es. spiegare l'impatto per chi vive in Svizzera), non a fare riferimenti personali.
   personal_notes: |
@@ -26,55 +27,64 @@ podcast:
 #  minor: true = solo se c'è qualcosa di davvero rilevante, altrimenti si salta.
 # ─────────────────────────────────────────────
 categories:
-  - id: italia
-    name: "Italia"
-    description: "Politica, economia e società italiana: i fatti principali del giorno."
-    stories: 3
-  - id: svizzera
-    name: "Svizzera"
-    description: "Notizie nazionali svizzere, con attenzione a Vaud, Losanna e Romandia."
-    stories: 2
   - id: mondo
     name: "Mondo"
     description: "Le notizie internazionali più importanti."
-    stories: 2
+    stories: 4
+  - id: svizzera
+    name: "Svizzera"
+    description: "Notizie nazionali svizzere, con attenzione a Vaud, Losanna e Romandia."
+    stories: 4
+  - id: italia
+    name: "Italia"
+    description: "Politica, economia e società italiana: i fatti principali del giorno."
+    stories: 6
   - id: cronaca
     name: "Cronaca italiana"
     description: "Fatti di cronaca in Italia, raccontati con sobrietà, senza dettagli crudi."
-    stories: 2
+    stories: 4
   - id: gossip
     name: "Gossip italiano"
     description: "Spettacolo e personaggi italiani. Solo notizie davvero rilevanti o divertenti, mai pettegolezzi meschini."
-    stories: 1
+    stories: 2
+    minor: true
+  - id: royal
+    name: "Royal family britannica"
+    description: "La famiglia reale britannica. Solo notizie davvero rilevanti; distingui i fatti dalle indiscrezioni dei tabloid."
+    stories: 2
     minor: true
 
 # Fonti RSS, ciascuna legata a una categoria. Le fonti che non rispondono vengono saltate.
 feeds:
+  # category: id di una sezione, oppure "auto" per le fonti miste (il modello assegna ogni notizia
+  # alla sezione giusta). max_items: quante notizie leggere da quel feed (default: max_items_per_feed).
+  # Mondo
+  - {name: ANSA Mondo,     url: https://www.ansa.it/sito/notizie/mondo/mondo_rss.xml, category: mondo}
+  # Svizzera (RSI Info mescola Svizzera e mondo: la sezione la sceglie il modello)
+  - {name: RSI,            url: "https://www.rsi.ch/info/?f=rss", category: auto, max_items: 40}
   # Italia
   - {name: ANSA Politica,  url: https://www.ansa.it/sito/notizie/politica/politica_rss.xml, category: italia}
   - {name: ANSA Economia,  url: https://www.ansa.it/sito/notizie/economia/economia_rss.xml, category: italia}
   - {name: ANSA Ultima ora, url: https://www.ansa.it/sito/notizie/topnews/topnews_rss.xml, category: italia}
-  # Mondo
-  - {name: ANSA Mondo,     url: https://www.ansa.it/sito/notizie/mondo/mondo_rss.xml, category: mondo}
   # Cronaca
   - {name: ANSA Cronaca,   url: https://www.ansa.it/sito/notizie/cronaca/cronaca_rss.xml, category: cronaca}
-  # Gossip: ANSA non ha un feed dedicato, questo è il più vicino (spettacoli).
-  # Puoi aggiungere una fonte di gossip italiana con il suo link RSS.
+  # Gossip (ANSA non ha un feed dedicato: spettacoli e lifestyle sono i più vicini)
   - {name: ANSA Cultura e Spettacoli, url: https://www.ansa.it/sito/notizie/cultura/cultura_rss.xml, category: gossip}
-  # Svizzera: DA COMPLETARE con l'URL RSS esatto (cerca "RSS" sul sito della testata).
-  # Finché non c'è una fonte svizzera, la categoria viene saltata.
-  # - {name: RSI Svizzera, url: https://www.rsi.ch/..., category: svizzera}
-  # - {name: RTS Suisse,   url: https://www.rts.ch/...,  category: svizzera}
+  - {name: ANSA Lifestyle, url: https://www.ansa.it/canale_lifestyle/notizie/lifestyle_rss.xml, category: gossip}
+  # Royal family (in inglese: il modello traduce e riassume)
+  - {name: Hello! Royalty, url: https://www.hellomagazine.com/feeds/rss/any/royalty/any/50.xml, category: royal}
+  # Altre fonti svizzere da aggiungere (copia l'URL del feed RSS dal sito della testata):
+  # - {name: RTS Suisse,     url: https://www.rts.ch/..., category: svizzera}
   # - {name: 24 heures Vaud, url: https://www.24heures.ch/..., category: svizzera}
 
 max_items_per_feed: 15
 hours_back: 24
 full_articles: true        # legge il testo completo degli articoli scelti (più contesto e dettagli)
-article_max_chars: 6000    # caratteri massimi per articolo passati al modello
+article_max_chars: 4000    # caratteri massimi per articolo passati al modello
 
 llm:
   provider: "openrouter"         # "anthropic" (API Claude) oppure "openrouter"
-  max_tokens: 16000              # se la risposta viene tagliata, il programma riprova con il doppio
+  max_tokens: 24000              # se la risposta viene tagliata, il programma riprova con il doppio
   anthropic:
     model: "claude-sonnet-5-5"
   openrouter:

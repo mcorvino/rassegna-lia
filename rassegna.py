@@ -74,7 +74,7 @@ def fetch_news(cfg: dict) -> list[dict]:
     known = {c["id"] for c in cfg.get("categories", [])}
     for feed in cfg["feeds"]:
         cat = feed.get("category", "generale")
-        if known and cat not in known:
+        if known and cat not in known and cat != "auto":
             log(f"  ! {feed['name']}: categoria '{cat}' non definita in categories")
         try:
             resp = requests.get(feed["url"], timeout=20,
@@ -103,7 +103,7 @@ def fetch_news(cfg: dict) -> list[dict]:
                 "link": e.get("link", ""),
             })
             n += 1
-            if n >= cfg.get("max_items_per_feed", 15):
+            if n >= feed.get("max_items", cfg.get("max_items_per_feed", 15)):
                 break
         log(f"  {feed['name']}: {n} notizie")
     return items
@@ -122,12 +122,14 @@ def build_plan(cfg: dict, news: list[dict]) -> str:
     if not cats:
         return "Scegli 5-8 notizie davvero rilevanti; non elencarle tutte."
     available = {n["categoria"] for n in news}
+    if "auto" in available:                       # fonti miste: possono coprire qualsiasi sezione
+        available |= {c["id"] for c in cats}
     lines = ["Segui questa scaletta, nell'ordine indicato, con un passaggio naturale tra una sezione e l'altra:"]
     for i, c in enumerate(cats, 1):
         line = f"{i}. {c['name']} — {c.get('description', '')} Al massimo {c.get('stories', 2)} notizie."
         if c.get("minor"):
-            line += (" Sezione MINORE: includila solo se c'è una notizia davvero rilevante;"
-                     " al massimo un paio di frasi. Altrimenti saltala senza dirlo.")
+            line += (" Sezione MINORE: includila solo se ci sono notizie davvero rilevanti,"
+                     " trattate in modo più breve (circa 100 parole ciascuna). Altrimenti saltala senza dirlo.")
         if c["id"] not in available:
             line += " (Oggi non ci sono notizie per questa sezione: saltala senza commentare.)"
         lines.append(line)
@@ -148,10 +150,10 @@ def parse_json(text: str) -> dict | None:
 
 # ── 2a. Selezione delle notizie ──────────────────────────────────────────────
 
-def select_stories(cfg: dict, news: list[dict]) -> list[list[str]]:
+def select_stories(cfg: dict, news: list[dict]) -> list[tuple[str, list[str]]]:
     """Prima chiamata (leggera): sceglie le notizie dai soli titoli e sommari.
 
-    Restituisce una lista di gruppi di id, nell'ordine della scaletta; ogni gruppo
+    Restituisce una lista di (sezione, id), nell'ordine della scaletta; ogni gruppo
     è un fatto (anche coperto da più fonti)."""
     system = f"""Sei il caporedattore di una rassegna stampa radiofonica in {cfg['podcast']['language']}.
 Dalle notizie fornite scegli quelle da raccontare oggi, seguendo la scaletta.
@@ -161,6 +163,9 @@ SCALETTA
 
 Preferisci i fatti più importanti e con conseguenze concrete; evita doppioni
 (se più fonti parlano dello stesso fatto, mettile nello stesso gruppo).
+Le notizie con categoria "auto" vengono da fonti miste: assegnale tu alla sezione giusta
+(es. una notizia svizzera di RSI va in "svizzera", una internazionale in "mondo"); se non
+rientrano in nessuna sezione, ignorale. Il campo "categoria" di ogni gruppo è l'id della sezione.
 
 Rispondi SOLO con un oggetto JSON valido:
 {{"selezione": [{{"categoria": "italia", "ids": ["n3", "n17"]}}]}}
@@ -171,17 +176,26 @@ con i gruppi nell'ordine in cui vanno raccontati."""
     raw = complete(cfg["llm"], system, user, max_tokens=4000)
     data = parse_json(raw)
     known = {n["id"] for n in news}
+    sections = {c["id"] for c in cfg.get("categories", [])}
     if data:
-        lists = [g.get("ids", []) for g in data.get("selezione", [])]
-    else:   # risposta incompleta: recupero comunque i gruppi di id già scritti
-        lists = [re.findall(r'"(n\d+)"', m) for m in re.findall(r'"ids"\s*:\s*\[([^\]]*)\]', raw)]
+        lists = [(g.get("categoria", ""), g.get("ids", [])) for g in data.get("selezione", [])]
+    else:   # risposta incompleta: recupero comunque i gruppi già scritti
+        lists = [(cat, re.findall(r'"(n\d+)"', ids)) for cat, ids in re.findall(
+            r'"categoria"\s*:\s*"([^"]*)"\s*,\s*"ids"\s*:\s*\[([^\]]*)\]', raw)]
         if lists:
             log(f"  ! selezione incompleta: recuperati {len(lists)} gruppi")
-    groups = []
-    for ids in lists:
-        ids = [i for i in ids if i in known]
-        if ids:
-            groups.append(ids)
+    by_id = {n["id"]: n for n in news}
+    groups, used = [], set()
+    for cat, ids in lists:
+        ids = [i for i in ids if i in known and i not in used]
+        if not ids:
+            continue
+        used.update(ids)
+        if cat not in sections:                   # sezione mancante o inventata: uso quella del feed
+            cat = by_id[ids[0]]["categoria"]
+        if cat == "auto":
+            continue
+        groups.append((cat, ids))
     return groups
 
 
@@ -202,14 +216,15 @@ def article_text(url: str, max_chars: int) -> str:
     return re.sub(r"\n{3,}", "\n\n", text).strip()[:max_chars]
 
 
-def gather_articles(cfg: dict, news: list[dict], groups: list[list[str]]) -> list[dict]:
+def gather_articles(cfg: dict, news: list[dict], groups: list[tuple[str, list[str]]]) -> list[dict]:
     """Per le notizie scelte scarica il testo completo degli articoli."""
     by_id = {n["id"]: n for n in news}
     max_chars = cfg.get("article_max_chars", 6000)
     chosen, ok = [], 0
-    for ids in groups:
+    for cat, ids in groups:
         for i in ids[:2]:                         # al massimo due fonti per fatto
             n = dict(by_id[i])
+            n["categoria"] = cat
             n["testo"] = article_text(n.get("link", ""), max_chars)
             ok += bool(n["testo"])
             chosen.append(n)
@@ -238,7 +253,7 @@ def write_script(cfg: dict, news: list[dict]) -> tuple[str, list[dict]]:
 
     system = f"""Sei un giornalista radiofonico esperto. Scrivi il copione di una rassegna stampa
 in {p['language']}, letta da una voce professionale. È una rassegna personale per {p['listener']}
-solo nella scelta dei temi: il tono è quello di un notiziario, neutro e distaccato.
+nella scelta dei temi; il tono è quello descritto in STILE.
 
 STILE
 {p['style']}
@@ -251,7 +266,7 @@ SCALETTA
 
 APPROFONDIMENTO
 - Lunghezza totale: circa {words} parole. Usale per approfondire, non per aggiungere notizie.
-- Ogni notizia principale occupa {p.get('words_per_story', '200-300')} parole: il fatto (chi, cosa, quando, dove),
+- Ogni notizia delle sezioni principali occupa {p.get('words_per_story', '200-300')} parole: il fatto (chi, cosa, quando, dove),
   i dettagli rilevanti dall'articolo (cifre, dichiarazioni riportate, decisioni), il contesto e gli antefatti,
   le posizioni delle parti in causa, cosa succede adesso e perché conta.
 - Per il contesto generale (cos'è un'istituzione, com'è nata una vicenda) puoi usare conoscenze consolidate;
@@ -259,8 +274,8 @@ APPROFONDIMENTO
 - Se un articolo è povero di dettagli, racconta meno piuttosto che riempire con supposizioni.
 
 REGOLE DI SCRITTURA PER L'ASCOLTO
-- Apertura: un saluto neutro con la data e un breve sommario dei titoli. Chiusura: un congedo breve e neutro.
-- Terza persona, registro giornalistico; niente "io", niente commenti personali o emotivi.
+- Apertura: un saluto con la data e un breve sommario dei titoli. Chiusura: un congedo breve.
+- Terza persona, registro giornalistico; niente "io" e nessun riferimento personale a chi ascolta.
 - Le sezioni sono introdotte da un passaggio parlato chiaro (es. "Passiamo alla Svizzera.").
 - Riformula sempre con parole tue: niente frasi copiate dagli articoli. Cita la fonte in modo naturale.
 - Frasi di lunghezza media, chiare; numeri, date e importi scritti come si pronunciano

@@ -126,7 +126,8 @@ Scegli **una** strada e imposta `tts.provider` in `config.yaml`.
 ### Strada consigliata — Voce italiana di Google (`provider: "google"`)
 Voci italiane native e professionali, con pronuncia affidabile (sigle, numeri, "euro").
 Il livello gratuito di Google copre 1 milione di caratteri al mese per le voci Chirp 3 HD:
-una rassegna di 15 minuti al giorno ne usa circa 400.000.
+una rassegna di 30 minuti al giorno ne usa circa 900.000: si resta di poco nella quota gratuita,
+quindi conviene impostare l'avviso di budget del punto 5 (oltre la quota il costo è di circa 30 dollari per milione di caratteri).
 
 1. Vai su [console.cloud.google.com](https://console.cloud.google.com) e crea un progetto (es. `rassegna`).
    Google chiede di collegare un account di fatturazione anche per usare la quota gratuita.
@@ -290,9 +291,9 @@ Apri il run fallito nella tab Actions e leggi le ultime righe del log.
 | GitHub Actions | di norma gratis: ogni run dura pochi minuti e rientra nei minuti inclusi nel piano |
 | Telegram | gratis |
 | Timer cron-job.org | gratis |
-| Testo con LLM (Claude o OpenRouter) | ~3–4 franchi al mese con Claude Sonnet (gli articoli completi aumentano il testo in ingresso) |
+| Testo con LLM (OpenRouter) | ~1–2 franchi al mese con Mistral Large 4, ~6–8 con Claude Sonnet (articoli completi, 30 minuti) |
 | Voce con ElevenLabs | secondo il piano scelto (verifica i crediti per circa 200.000 caratteri al mese) |
-| Voce Google (Chirp 3 HD) | gratis entro 1 milione di caratteri al mese (~400.000 usati con 15 minuti al giorno) |
+| Voce Google (Chirp 3 HD) | gratis entro 1 milione di caratteri al mese (~900.000 usati con 30 minuti al giorno: al limite) |
 | Voce con Chatterbox su Modal | pochi dollari, di solito coperti dai crediti gratuiti mensili di Modal |
 
 Controlla sui siti dei fornitori i prezzi aggiornati.
