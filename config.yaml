@@ -62,6 +62,9 @@ feeds:
   - {name: ANSA Mondo,     url: https://www.ansa.it/sito/notizie/mondo/mondo_rss.xml, category: mondo}
   # Svizzera (RSI Info mescola Svizzera e mondo: la sezione la sceglie il modello)
   - {name: RSI,            url: "https://www.rsi.ch/info/?f=rss", category: auto, max_items: 40}
+  # 20 minutes (in francese): sezione Svizzera e sezione Suisse romande (Vaud, Ginevra, Friburgo…)
+  - {name: 20 minutes Suisse,         url: https://partner-feeds.20min.ch/rss/20minutes/suisse, category: svizzera, max_items: 20}
+  - {name: 20 minutes Suisse romande, url: https://partner-feeds.20min.ch/rss/20minutes/suisse-romande, category: svizzera, max_items: 20}
   # Italia
   - {name: ANSA Politica,  url: https://www.ansa.it/sito/notizie/politica/politica_rss.xml, category: italia}
   - {name: ANSA Economia,  url: https://www.ansa.it/sito/notizie/economia/economia_rss.xml, category: italia}
@@ -73,9 +76,7 @@ feeds:
   - {name: ANSA Lifestyle, url: https://www.ansa.it/canale_lifestyle/notizie/lifestyle_rss.xml, category: gossip}
   # Royal family (in inglese: il modello traduce e riassume)
   - {name: Hello! Royalty, url: https://www.hellomagazine.com/feeds/rss/any/royalty/any/50.xml, category: royal}
-  # Altre fonti svizzere da aggiungere (copia l'URL del feed RSS dal sito della testata):
-  # - {name: RTS Suisse,     url: https://www.rts.ch/..., category: svizzera}
-  # - {name: 24 heures Vaud, url: https://www.24heures.ch/..., category: svizzera}
+  # Altre fonti: copia l'URL del feed RSS dal sito della testata (RTS non offre feed RSS).
 
 max_items_per_feed: 15
 hours_back: 24
