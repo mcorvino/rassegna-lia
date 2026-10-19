@@ -138,6 +138,30 @@ tts:
                  NASPI, IKEA, ANPI, ARCI, CONI, FIGC, AIFA, CERN, SUPSI, EPFL, UNIL, ETH]
   sigle_automatiche: true        # false = tocca solo le parole elencate in "pronunce"
 
+# ─────────────────────────────────────────────
+#  Tocchi in più
+# ─────────────────────────────────────────────
+sigla:
+  enabled: true
+  volume: 0.5            # volume della musica rispetto alla voce (0-1)
+  # Musica originale generata dal programma. Per usare una tua musica (es. un brano senza diritti
+  # scaricato da Pixabay Music) metti i file in assets/ e scrivi qui il percorso:
+  file_intro: ""         # es. "assets/sigla_intro.mp3"
+  file_stacco: ""        # stacco breve tra le sezioni
+  file_outro: ""
+
+meteo:
+  enabled: true
+  city: "Losanna"
+  lat: 46.52
+  lon: 6.63
+
+copertina: true          # immagine con titolo e data: miniatura su Telegram e copertina dell'MP3
+
+feedback:
+  enabled: true          # pulsanti 👍/👎 per sezione e commenti in chat dopo ogni rassegna
+  days: 30               # quanti giorni di feedback considerare
+
 delivery:
   telegram: true         # invia audio (e PDF) a Lia tramite un bot Telegram (privato)
   pdf: true             # PDF di approfondimento con i link alle fonti

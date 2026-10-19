@@ -4,7 +4,7 @@ Ogni mattina, in automatico:
 
 ```
 RSS  →  LLM (Claude o qualsiasi modello via OpenRouter)  →  voce clonata (ElevenLabs oppure Chatterbox open source su Modal)
-     →  Telegram: audio + PDF di approfondimento con i link alle fonti
+     →  Telegram: audio (con sigla, meteo e copertina) + PDF con i link alle fonti + pulsanti di feedback
 ```
 
 👉 **Per la configurazione completa passo passo, segui [GUIDA.md](GUIDA.md).**

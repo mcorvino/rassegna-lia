@@ -3,5 +3,7 @@ requests>=2.31
 pyyaml>=6.0
 reportlab>=4.0
 trafilatura>=1.12   # testo completo degli articoli
+numpy>=1.26         # montaggio audio e sigla
+Pillow>=10.1        # copertina
 anthropic>=0.40   # solo se llm.provider = anthropic
 modal>=1.0        # solo se tts.provider = chatterbox_modal

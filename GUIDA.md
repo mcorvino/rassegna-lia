@@ -261,6 +261,29 @@ Dopo la prova 2 rileggi il copione: se il tono non è quello giusto, ritocca `st
 
 ---
 
+## Sigla, meteo, copertina e feedback
+
+Sono tutti attivi di default e si regolano in `config.yaml`.
+
+- **Sigla**: musica originale generata dal programma (apertura, stacco tra le sezioni, chiusura).
+  Per usare una tua musica, per esempio un brano senza diritti di Pixabay Music, carica i file
+  nella cartella `assets/` e indica i percorsi in `sigla.file_intro`, `file_stacco`, `file_outro`.
+  `sigla.volume` regola la musica rispetto alla voce; `sigla.enabled: false` la toglie.
+- **Meteo**: due frasi in apertura con il meteo di Losanna (Open-Meteo, gratuito). Si cambia città
+  con `meteo.city`, `lat` e `lon`.
+- **Copertina**: immagine con titolo e data, mostrata su Telegram e incorporata nell'MP3.
+- **Feedback**: dopo l'audio e il PDF il bot manda i pulsanti 👍/👎 per ogni sezione raccontata.
+  Lia può anche scrivere un commento libero nella chat del bot.
+  - Il workflow **Raccogli feedback** (ogni 3 ore, o a mano da Actions) scarica voti e commenti,
+    segna ✓ sui pulsanti scelti, risponde "Ricevuto" ai commenti e salva tutto in `data/`.
+    La spunta quindi compare con qualche ora di ritardo: è normale.
+  - Ogni mattina i feedback degli ultimi 30 giorni (`feedback.days`) vengono passati al modello,
+    che ne tiene conto nella scelta e nel racconto delle notizie.
+  - In `data/FEEDBACK.md` trovi il riepilogo leggibile: voti per sezione e commenti. Se un desiderio
+    è stabile (es. "più Svizzera romanda"), conviene renderlo permanente in `config.yaml`.
+  - Telegram conserva i messaggi non letti dal bot per 24 ore: con la raccolta ogni 3 ore non si perde nulla,
+    anche se GitHub ritarda qualche avvio.
+
 ## Se qualcosa non funziona
 
 Apri il run fallito nella tab Actions e leggi le ultime righe del log.
