@@ -48,6 +48,11 @@ categories:
     description: "Spettacolo e personaggi italiani. Solo notizie davvero rilevanti o divertenti, mai pettegolezzi meschini."
     stories: 2
     minor: true
+  - id: gossip_ch
+    name: "Gossip svizzero"
+    description: "Personaggi svizzeri dello spettacolo, dello sport e della società (anche romandi e ticinesi). Solo notizie davvero rilevanti o divertenti, mai pettegolezzi meschini."
+    stories: 2
+    minor: true
   - id: royal
     name: "Royal family britannica"
     description: "La famiglia reale britannica. Solo notizie davvero rilevanti; distingui i fatti dalle indiscrezioni dei tabloid."
@@ -74,6 +79,9 @@ feeds:
   # Gossip (ANSA non ha un feed dedicato: spettacoli e lifestyle sono i più vicini)
   - {name: ANSA Cultura e Spettacoli, url: https://www.ansa.it/sito/notizie/cultura/cultura_rss.xml, category: gossip}
   - {name: ANSA Lifestyle, url: https://www.ansa.it/canale_lifestyle/notizie/lifestyle_rss.xml, category: gossip}
+  # Gossip svizzero: 20 Minuten People (in tedesco) mescola personaggi svizzeri e internazionali,
+  # quindi è una fonte "auto": il modello prende solo i personaggi svizzeri (e manda i reali inglesi in "royal")
+  - {name: 20 Minuten People, url: https://partner-feeds.20min.ch/rss/20minuten/people, category: auto, max_items: 40}
   # Royal family (in inglese: il modello traduce e riassume)
   - {name: Hello! Royalty, url: https://www.hellomagazine.com/feeds/rss/any/royalty/any/50.xml, category: royal}
   # Altre fonti: copia l'URL del feed RSS dal sito della testata (RTS non offre feed RSS).
