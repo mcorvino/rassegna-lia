@@ -1,6 +1,6 @@
 # ☕ Buongiorno Lia — rassegna stampa con la mia voce
 
-Ogni mattina, in automatico:
+Dal lunedì al giovedì, ogni mattina, in automatico (il lunedì con il recap del fine settimana; venerdì, sabato e domenica niente rassegna):
 
 ```
 RSS  →  LLM (Claude o qualsiasi modello via OpenRouter)  →  voce clonata (ElevenLabs oppure Chatterbox open source su Modal)
@@ -56,6 +56,7 @@ Serve solo la chiave del provider scelto.
 - `script-only` → genera solo il copione e il PDF (costa pochissimo, utile per mettere a punto lo stile). Lo trovi nel log e negli artifact del run.
 - `no-send` → genera anche l'MP3, scaricabile dagli artifact, senza mandarlo a Lia.
 - `full` → tutto, Lia lo riceve.
+- `prova-recap` → come `script-only`, ma simula la puntata del lunedì con il recap del fine settimana.
 
 Per un avvio puntuale alle 05:30 serve un timer esterno gratuito (cron-job.org) che avvia il workflow: vedi GUIDA.md, Fase 7. Gli avvii programmati di GitHub restano come riserva (GitHub li ritarda anche di ore). L'orario si cambia su cron-job.org.
 

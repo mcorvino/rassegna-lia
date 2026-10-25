@@ -226,6 +226,7 @@ Fai le prove **in quest'ordine**: ognuna verifica un pezzo in più.
 | 2b | `test-voce` | la voce Google | nel log l'elenco delle voci italiane; negli Artifacts `prova_voce.mp3` |
 | 3 | `no-send` | anche la voce | negli Artifacts c'è l'MP3: ascoltalo |
 | 4 | `full` | tutto | audio + PDF arrivano su Telegram |
+| — | `prova-recap` | la puntata del lunedì, con il recap del fine settimana (facoltativa) | come la prova 2, con la sezione «Il fine settimana» in testa |
 
 Dopo la prova 2 rileggi il copione: se il tono non è quello giusto, ritocca `style` e
 `personal_notes` e ripeti la prova 2 (costa pochissimo). Conviene farlo prima di generare l'audio.
@@ -243,7 +244,8 @@ Dopo la prova 2 rileggi il copione: se il tono non è quello giusto, ritocca `st
      Il token può solo avviare workflow di questo repository.
   2. **Timer**: crea un account gratuito su [cron-job.org](https://cron-job.org) → **Create cronjob**:
      - *URL*: `https://api.github.com/repos/mcorvino/rassegna-lia/actions/workflows/rassegna.yml/dispatches`
-     - *Execution schedule*: ogni giorno alle **05:30**, con fuso orario **Europe/Zurich**
+     - *Execution schedule*: **dal lunedì al giovedì** alle **05:30**, con fuso orario **Europe/Zurich**
+       (venerdì, sabato e domenica la rassegna non esce: se il timer parte comunque, il workflow si ferma subito)
        (si imposta nelle opzioni del job o del profilo: così l'ora legale è gestita da sola)
      - *Advanced → Request method*: **POST**
      - *Advanced → Headers*:
@@ -252,7 +254,7 @@ Dopo la prova 2 rileggi il copione: se il tono non è quello giusto, ritocca `st
        - `X-GitHub-Api-Version` = `2022-11-28`
      - *Advanced → Request body*: `{"ref":"main","inputs":{"mode":"full"}}`
      - Salva, poi usa **Test run**: GitHub risponde `204` e in Actions compare un run "Rassegna full".
-- **Riserva automatica.** Il workflow ha anche tre avvii programmati di GitHub (03:30, 04:30 e 05:30 UTC).
+- **Riserva automatica.** Il workflow ha anche tre avvii programmati di GitHub (03:30, 04:30 e 05:30 UTC, dal lunedì al giovedì).
   Quando arrivano, anche in ritardo, un piccolo job "orario" li fa proseguire solo se quel giorno la
   rassegna non è ancora partita e sono tra le 05:25 e le 13:00 di Losanna; altrimenti si fermano subito
   (run "saltati" in Actions, senza costi). Conta anche un avvio manuale o dal timer in modalità `full`.
@@ -260,6 +262,21 @@ Dopo la prova 2 rileggi il copione: se il tono non è quello giusto, ritocca `st
 - Per mettere in pausa: **Actions → Rassegna quotidiana → ⋯ → Disable workflow**.
 
 ---
+
+## Giorni di pausa e recap del lunedì
+
+- **Venerdì, sabato e domenica la rassegna non esce**: nessuna chiamata al modello, nessuna voce, niente Telegram.
+  I giorni si cambiano in `.github/workflows/rassegna.yml`, variabile `GIORNI_PAUSA` (1 = lunedì … 7 = domenica);
+  se li cambi, aggiorna anche i giorni delle riserve (`1-4` nelle righe `cron`) e il timer su cron-job.org.
+  Le prove manuali (`script-only`, `prova-recap`, `no-send`, `test-*`) funzionano anche nei giorni di pausa.
+- **Il lunedì** (in generale: il primo giorno dopo la pausa) la puntata comincia, subito dopo l'apertura, con
+  **«Il fine settimana»**: i fatti principali usciti dall'ultima rassegna del giovedì. Le altre sezioni restano
+  quelle di sempre, con le notizie delle ultime 24 ore, senza ripetere quelle del recap. Il lunedì la puntata
+  dura qualche minuto in più e nel PDF il recap ha la sua sezione; Lia può votarlo come le altre.
+- Si regola in `config.yaml` → `recap_weekend` (nome, numero di fatti, lunghezza, minuti in più);
+  `enabled: false` lo disattiva.
+- Il recap usa le notizie che i feed RSS contengono ancora il lunedì mattina: per le fonti che pubblicano
+  moltissimo (es. ANSA Ultima ora) i fatti di giovedì e venerdì possono essere già usciti dal feed.
 
 ## Sigla, meteo, copertina e feedback
 

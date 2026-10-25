@@ -15,6 +15,7 @@ Variabili d'ambiente richieste:
 Uso:
   python rassegna.py                 # pipeline completa
   python rassegna.py --script-only   # solo il copione (nessun costo TTS)
+  python rassegna.py --script-only --recap   # come sopra, simulando il lunedì con il recap
   python rassegna.py --no-send       # genera l'MP3 ma non lo invia
   python rassegna.py --test-telegram # verifica solo il bot Telegram
   python rassegna.py --test-voce     # elenca le voci italiane Google e genera un audio di prova
@@ -47,6 +48,7 @@ TZ = ZoneInfo("Europe/Zurich")
 MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio",
         "agosto", "settembre", "ottobre", "novembre", "dicembre"]
 GIORNI = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"]
+RECAP_ID = "weekend"      # id della sezione con il recap dei giorni di pausa
 
 
 def log(msg: str) -> None:
@@ -67,7 +69,12 @@ def clean(text: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(text)).strip()
 
 
-def fetch_news(cfg: dict) -> list[dict]:
+def when_label(d: datetime) -> str:
+    return f"{GIORNI[d.weekday()]} {d.day} {MESI[d.month - 1]}, ore {d:%H:%M}"
+
+
+def fetch_news(cfg: dict, items_factor: float = 1) -> list[dict]:
+    """Notizie delle ultime cfg["hours_back"] ore; items_factor moltiplica le voci lette da ogni feed."""
     cutoff = datetime.now(timezone.utc) - timedelta(hours=cfg.get("hours_back", 24))
     items: list[dict] = []
     seen: set[str] = set()   # la stessa notizia può comparire in più feed
@@ -85,9 +92,11 @@ def fetch_news(cfg: dict) -> list[dict]:
             log(f"  ! {feed['name']}: {e}")
             continue
         n = 0
+        limit = round(feed.get("max_items", cfg.get("max_items_per_feed", 15)) * items_factor)
         for e in parsed.entries:
             ts = e.get("published_parsed") or e.get("updated_parsed")
-            if ts and datetime.fromtimestamp(calendar.timegm(ts), timezone.utc) < cutoff:
+            published = datetime.fromtimestamp(calendar.timegm(ts), timezone.utc) if ts else None
+            if published and published < cutoff:
                 continue
             title = clean(e.get("title", ""))
             key = title.lower()
@@ -101,9 +110,10 @@ def fetch_news(cfg: dict) -> list[dict]:
                 "titolo": title,
                 "sommario": clean(e.get("summary", ""))[:500],
                 "link": e.get("link", ""),
+                "pubblicata": when_label(published.astimezone(TZ)) if published else "",
             })
             n += 1
-            if n >= feed.get("max_items", cfg.get("max_items_per_feed", 15)):
+            if n >= limit:
                 break
         log(f"  {feed['name']}: {n} notizie")
     return items
@@ -114,6 +124,66 @@ def fetch_news(cfg: dict) -> list[dict]:
 def today_label() -> str:
     d = datetime.now(TZ)
     return f"{GIORNI[d.weekday()]} {d.day} {MESI[d.month - 1]} {d.year}"
+
+
+def pause_days() -> set[int]:
+    """Giorni senza rassegna come datetime.weekday() (0 = lunedì).
+
+    Arrivano da GIORNI_PAUSA (1 = lunedì … 7 = domenica), impostata in .github/workflows/rassegna.yml."""
+    raw = os.environ.get("GIORNI_PAUSA", "5 6 7").replace(",", " ").split()
+    return {int(x) - 1 for x in raw if x.isdigit() and 1 <= int(x) <= 7}
+
+
+def recap_setup(cfg: dict, force: bool = False) -> dict | None:
+    """Il primo giorno dopo una pausa (di solito il lunedì): allarga la finestra delle notizie,
+    allunga un po' la puntata e mette in testa alla scaletta la sezione con il recap dei giorni saltati.
+
+    Modifica cfg e restituisce le informazioni sul recap; None nei giorni normali.
+    force=True simula il recap in un giorno qualsiasi (per le prove)."""
+    rw = cfg.get("recap_weekend") or {}
+    if not rw.get("enabled", True) and not force:
+        return None
+    now = datetime.now(TZ)
+    pause = pause_days()
+    missed = 0                                    # giorni di pausa consecutivi appena trascorsi
+    if force or now.weekday() not in pause:
+        while missed < 6 and (now - timedelta(days=missed + 1)).weekday() in pause:
+            missed += 1
+    if not missed:
+        if not force:
+            return None
+        missed = 3                                # prova in un giorno normale: simula tre giorni saltati
+
+    hours = cfg.get("hours_back", 24)
+    cfg["hours_back"] = hours * (missed + 1)
+    cfg["podcast"]["target_minutes"] += rw.get("extra_minutes", 10)
+
+    skipped = [GIORNI[(now - timedelta(days=k)).weekday()] for k in range(missed, 0, -1)]
+    skipped_txt = skipped[0] if len(skipped) == 1 else ", ".join(skipped[:-1]) + " e " + skipped[-1]
+    last = now - timedelta(days=missed + 1)
+    last_txt = f"{GIORNI[last.weekday()]} {last.day} {MESI[last.month - 1]}"
+    cutoff_txt = when_label(now - timedelta(hours=hours))
+    name = rw.get("name", "Il fine settimana")
+    words = rw.get("words_per_story", "80-120")
+
+    cfg["categories"] = [{
+        "id": RECAP_ID, "name": name, "stories": rw.get("stories", 8), "da_tutte_le_fonti": True,
+        "description": (f"Recap dei giorni senza rassegna ({skipped_txt}): i fatti più importanti usciti tra la "
+                        f"puntata di {last_txt} e {cutoff_txt}, da tutte le aree della scaletta (mondo, Svizzera, "
+                        f"Italia, cronaca…), privilegiando quelli con conseguenze concrete o di cui si continuerà "
+                        f"a parlare. Ritmo rapido: circa {words} parole per fatto."),
+    }] + [c for c in cfg.get("categories", []) if c["id"] != RECAP_ID]
+
+    prompt = f"""RECAP DEI GIORNI DI PAUSA
+La rassegna non è uscita {skipped_txt}: l'ultima puntata è di {last_txt}. Per questo le notizie fornite
+coprono circa {cfg['hours_back']} ore e il campo "pubblicata" dice quando è uscita ciascuna.
+- Sezione "{name}" (la prima dopo l'apertura): i fatti più importanti usciti prima di {cutoff_txt},
+  circa {words} parole per fatto (più brevi delle altre notizie).
+- Tutte le altre sezioni: solo le notizie uscite dopo {cutoff_txt}, come in un giorno normale. Se un fatto dei
+  giorni precedenti ha sviluppi recenti, raccontalo nella sua sezione con un breve richiamo agli antefatti, non nel recap.
+- Ogni fatto compare una sola volta."""
+    return {"missed": missed, "skipped": skipped_txt, "name": name, "prompt": prompt,
+            "items_factor": rw.get("items_factor", 3)}
 
 
 def build_plan(cfg: dict, news: list[dict]) -> str:
@@ -130,7 +200,7 @@ def build_plan(cfg: dict, news: list[dict]) -> str:
         if c.get("minor"):
             line += (" Sezione MINORE: includila solo se ci sono notizie davvero rilevanti,"
                      " trattate in modo più breve (circa 100 parole ciascuna). Altrimenti saltala senza dirlo.")
-        if c["id"] not in available:
+        if c["id"] not in available and not c.get("da_tutte_le_fonti"):
             line += " (Oggi non ci sono notizie per questa sezione: saltala senza commentare.)"
         lines.append(line)
     lines.append("Dentro ogni sezione scegli le notizie più importanti, non necessariamente le prime della lista.")
@@ -150,6 +220,19 @@ def parse_json(text: str) -> dict | None:
 
 # ── 2a. Selezione delle notizie ──────────────────────────────────────────────
 
+BASE_FIELDS = ("id", "categoria", "fonte", "titolo", "sommario")
+
+
+def fields(ctx: dict | None, *extra: str) -> tuple[str, ...]:
+    """Campi di ogni notizia passati al modello; nel giorno del recap anche la data di pubblicazione."""
+    return BASE_FIELDS + (("pubblicata",) if (ctx or {}).get("recap") else ()) + extra
+
+
+def recap_block(ctx: dict | None) -> str:
+    rc = (ctx or {}).get("recap")
+    return f"\n{rc['prompt']}\n" if rc else ""
+
+
 def select_stories(cfg: dict, news: list[dict], ctx: dict | None = None) -> list[tuple[str, list[str]]]:
     """Prima chiamata (leggera): sceglie le notizie dai soli titoli e sommari.
 
@@ -161,7 +244,7 @@ Dalle notizie fornite scegli quelle da raccontare oggi, seguendo la scaletta.
 
 SCALETTA
 {build_plan(cfg, news)}
-
+{recap_block(ctx)}
 Preferisci i fatti più importanti e con conseguenze concrete; evita doppioni
 (se più fonti parlano dello stesso fatto, mettile nello stesso gruppo).
 Le notizie con categoria "auto" vengono da fonti miste: assegnale tu alla sezione giusta
@@ -171,7 +254,10 @@ rientrano in nessuna sezione, ignorale. Il campo "categoria" di ogni gruppo è l
 Rispondi SOLO con un oggetto JSON valido:
 {{"selezione": [{{"categoria": "italia", "ids": ["n3", "n17"]}}]}}
 con i gruppi nell'ordine in cui vanno raccontati."""
-    sources = [{k: n[k] for k in ("id", "categoria", "fonte", "titolo", "sommario")} for n in news]
+    sources = [{k: n.get(k, "") for k in fields(ctx)} for n in news]
+    if (ctx or {}).get("recap"):              # nel giorno del recap le notizie sono molte di più:
+        for s in sources:                     # per sceglierle bastano titolo e inizio del sommario
+            s["sommario"] = s["sommario"][:250]
     user = (f"Oggi è {today_label()}. Notizie delle ultime ore:\n\n"
             + json.dumps(sources, ensure_ascii=False, indent=1))
     raw = complete(cfg["llm"], system, user, max_tokens=4000)
@@ -253,16 +339,19 @@ def write_script(cfg: dict, news: list[dict], ctx: dict | None = None) -> tuple[
     groups = select_stories(cfg, news, ctx) if cfg.get("full_articles", True) else []
     if groups:
         log(f"  scelte {len(groups)} notizie, leggo gli articoli completi…")
-        sources = [{k: n.get(k, "") for k in ("id", "categoria", "fonte", "titolo", "sommario", "testo")}
+        sources = [{k: n.get(k, "") for k in fields(ctx, "testo")}
                    for n in gather_articles(cfg, news, groups)]
         material = "Ecco le notizie scelte, in ordine di scaletta, con il testo completo degli articoli"
     else:
         if cfg.get("full_articles", True):
             log("  ! selezione non riuscita: scrivo dai soli sommari")
-        sources = [{k: n[k] for k in ("id", "categoria", "fonte", "titolo", "sommario")} for n in news]
+        sources = [{k: n.get(k, "") for k in fields(ctx)} for n in news]
         material = "Ecco le notizie delle ultime ore (solo titoli e sommari)"
 
     fb = feedback_block(ctx.get("feedback", ""), "scegliere cosa approfondire e come raccontarlo")
+    rc = ctx.get("recap")
+    apertura_recap = (f"\n  Oggi la rassegna torna dopo la pausa di {rc['skipped']}: dopo il meteo dillo in una frase e"
+                      f" annuncia che si comincia con «{rc['name']}», il riepilogo dei giorni saltati." if rc else "")
     meteo = ctx.get("meteo") or "Non disponibile oggi: salta il meteo."
     sezioni = ", ".join(section_ids)
     system = f"""Sei un giornalista radiofonico esperto. Scrivi il copione di una rassegna stampa
@@ -277,7 +366,7 @@ CHI ASCOLTA (serve solo a scegliere e contestualizzare; niente riferimenti perso
 
 SCALETTA
 {build_plan(cfg, news)}
-{fb}
+{recap_block(ctx)}{fb}
 METEO
 {meteo}
 
@@ -291,7 +380,7 @@ APPROFONDIMENTO
 - Se un articolo è povero di dettagli, racconta meno piuttosto che riempire con supposizioni.
 
 REGOLE DI SCRITTURA PER L'ASCOLTO
-- Apertura: un saluto con la data, poi due frasi sul meteo (se disponibile), poi un breve sommario dei titoli.
+- Apertura: un saluto con la data, poi due frasi sul meteo (se disponibile), poi un breve sommario dei titoli.{apertura_recap}
   Chiusura: un congedo breve.
 - Terza persona, registro giornalistico; niente "io" e nessun riferimento personale a chi ascolta.
 - Ogni sezione si apre con una breve frase di passaggio (es. "Passiamo alla Svizzera."): tra una sezione
@@ -729,6 +818,8 @@ def main() -> None:
                     help="manda solo un messaggio di prova per verificare il bot")
     ap.add_argument("--test-voce", action="store_true",
                     help="elenca le voci italiane Google e genera un audio di prova")
+    ap.add_argument("--recap", action="store_true",
+                    help="aggiunge il recap dei giorni di pausa anche se oggi non è il lunedì (per le prove)")
     args = ap.parse_args()
 
     cfg = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
@@ -746,13 +837,18 @@ def main() -> None:
         return
     OUT.mkdir(exist_ok=True)
     stamp = datetime.now(TZ).strftime("%Y-%m-%d")
+    recap_name = (cfg.get("recap_weekend") or {}).get("name", "Il fine settimana")
 
+    recap = recap_setup(cfg, force=args.recap)
+    if recap:
+        log(f"Oggi c'è il recap dei giorni di pausa ({recap['skipped']}): "
+            f"notizie delle ultime {cfg['hours_back']} ore, puntata di circa {cfg['podcast']['target_minutes']} minuti")
     log("Raccolgo le notizie…")
-    news = fetch_news(cfg)
+    news = fetch_news(cfg, items_factor=recap["items_factor"] if recap else 1)
     if not news:
         sys.exit("Nessuna notizia raccolta: controlla le fonti in config.yaml.")
 
-    ctx = {"meteo": "", "feedback": ""}
+    ctx = {"meteo": "", "feedback": "", "recap": recap}
     if (cfg.get("meteo") or {}).get("enabled", True):
         import extras
         ctx["meteo"] = extras.weather(cfg)
@@ -761,7 +857,8 @@ def main() -> None:
     if fb_cfg.get("enabled", True) and os.environ.get("TELEGRAM_BOT_TOKEN") and os.environ.get("TELEGRAM_CHAT_ID"):
         import feedback
         entries = feedback.load(fb_cfg.get("days", 30), extra=feedback.peek(os.environ["TELEGRAM_CHAT_ID"]))
-        names = {"generale": "Nel complesso", **{c["id"]: c["name"] for c in cfg.get("categories", [])}}
+        names = {"generale": "Nel complesso", RECAP_ID: recap_name,
+                 **{c["id"]: c["name"] for c in cfg.get("categories", [])}}
         ctx["feedback"] = feedback.summary_for_prompt(entries, names)
         log(f"  feedback considerati: {len(entries)}")
 

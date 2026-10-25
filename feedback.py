@@ -206,7 +206,9 @@ def collect() -> int:
         _api("getUpdates", offset=updates[-1]["update_id"] + 1, timeout=0)   # conferma a Telegram
     import yaml
     cfg = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
-    names = {"generale": "Nel complesso", **{c["id"]: c["name"] for c in cfg.get("categories", [])}}
+    names = {"generale": "Nel complesso",
+             "weekend": (cfg.get("recap_weekend") or {}).get("name", "Il fine settimana"),  # recap del lunedì
+             **{c["id"]: c["name"] for c in cfg.get("categories", [])}}
     if entries or not SUMMARY.exists():
         write_summary(load(), names)
     print(f"Raccolti {len(entries)} feedback ({len(updates)} aggiornamenti Telegram)")

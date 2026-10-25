@@ -6,15 +6,23 @@ on:
   # ora di Losanna (vedi GUIDA.md). Gli avvii programmati di GitHub qui sotto sono solo una
   # riserva: GitHub li ritarda anche di ore. Il job "orario" fa partire una riserva solo se
   # quel giorno la rassegna non è ancora partita e sono tra le 05:25 e le 13:00 locali.
+  # Le riserve partono solo dal lunedì al giovedì (1-4): se cambi GIORNI_PAUSA, aggiorna anche qui.
   schedule:
-    - cron: "30 3 * * *"
-    - cron: "30 4 * * *"
-    - cron: "30 5 * * *"
+    - cron: "30 3 * * 1-4"
+    - cron: "30 4 * * 1-4"
+    - cron: "30 5 * * 1-4"
   workflow_dispatch:       # pulsante "Run workflow" per lanciarla a mano
     inputs:
       mode:
-        description: "full | script-only (testo + PDF) | no-send | test-telegram | test-voce"
+        description: "full | script-only (testo + PDF) | prova-recap (testo + PDF del lunedì) | no-send | test-telegram | test-voce"
         default: "full"
+
+env:
+  # Giorni senza rassegna (1 = lunedì … 7 = domenica): né modello, né voce, né Telegram.
+  # Il primo giorno dopo la pausa (il lunedì) la rassegna aggiunge il recap dei giorni saltati
+  # (vedi recap_weekend in config.yaml). Le prove manuali (script-only, prova-recap, no-send,
+  # test-*) restano possibili anche nei giorni di pausa.
+  GIORNI_PAUSA: "5 6 7"
 
 permissions:
   contents: write          # serve solo se pubblichi il feed podcast
@@ -35,14 +43,24 @@ jobs:
         name: Controlla che a Losanna sia l'ora giusta
         env:
           EVENT: ${{ github.event_name }}
+          MODE: ${{ inputs.mode }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
         run: |
           now=$(TZ=Europe/Zurich date +%H%M)     # ora locale, es. 0530
           today=$(TZ=Europe/Zurich date +%F)
+          dow=$(TZ=Europe/Zurich date +%u)       # 1 = lunedì … 7 = domenica
           run=false
-          if [ "$EVENT" != "schedule" ]; then
+          pausa=false
+          for d in $GIORNI_PAUSA; do [ "$d" = "$dow" ] && pausa=true; done
+          case "$MODE" in
+            script-only|prova-recap|no-send|test-telegram|test-voce) prova=true ;;
+            *) prova=false ;;                     # vuoto (avvio programmato) o "full"
+          esac
+          if [ "$pausa" = true ] && [ "$prova" = false ]; then
+            echo "Oggi è un giorno di pausa (GIORNI_PAUSA=$GIORNI_PAUSA): nessuna rassegna."
+          elif [ "$EVENT" != "schedule" ]; then
             run=true                              # avvio manuale: sempre
           elif [ "$now" -ge 0525 ] && [ "$now" -lt 1300 ]; then
             # GitHub a volte ritarda o salta un avvio programmato: parte il primo che
@@ -98,6 +116,7 @@ jobs:
         run: |
           case "${{ inputs.mode }}" in
             script-only) python rassegna.py --script-only ;;
+            prova-recap) python rassegna.py --script-only --recap ;;
             no-send)     python rassegna.py --no-send ;;
             test-telegram) python rassegna.py --test-telegram ;;
             test-voce)   python rassegna.py --test-voce ;;

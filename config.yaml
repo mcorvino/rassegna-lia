@@ -59,6 +59,21 @@ categories:
     stories: 2
     minor: true
 
+# ─────────────────────────────────────────────
+#  Recap del lunedì
+#  Venerdì, sabato e domenica la rassegna non esce (i giorni di pausa si cambiano in
+#  .github/workflows/rassegna.yml, variabile GIORNI_PAUSA). Il primo giorno dopo la pausa
+#  la puntata comincia, subito dopo l'apertura, con il recap dei fatti principali dei giorni
+#  saltati; le altre sezioni restano quelle di sempre, con le notizie delle ultime 24 ore.
+# ─────────────────────────────────────────────
+recap_weekend:
+  enabled: true
+  name: "Il fine settimana"      # nome della sezione (nell'audio, nel PDF e nei pulsanti di voto)
+  stories: 8                     # fatti al massimo nel recap
+  words_per_story: "80-120"      # più brevi delle notizie normali
+  extra_minutes: 10              # minuti in più rispetto a target_minutes nel giorno del recap
+  items_factor: 3                # quante notizie in più leggere da ogni feed (coprono più giorni)
+
 # Fonti RSS, ciascuna legata a una categoria. Le fonti che non rispondono vengono saltate.
 feeds:
   # category: id di una sezione, oppure "auto" per le fonti miste (il modello assegna ogni notizia
