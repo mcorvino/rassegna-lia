@@ -119,6 +119,8 @@ llm:
     json_mode: true              # chiede al modello una risposta in JSON valido (più affidabile)
     # Ragionamento nascosto dei modelli "reasoning" (Mistral Large 4 lo attiva di default a "high"):
     # consuma token e minuti senza migliorare una rassegna. "none" lo disattiva; "high" lo riattiva.
+    # Se un modello (anche solo uno dei fallback) ha il ragionamento obbligatorio e rifiuta "none",
+    # il programma ripiega da solo su "low" e, se serve, sul default del modello.
     reasoning_effort: "none"
 
 tts:

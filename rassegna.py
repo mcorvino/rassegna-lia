@@ -488,13 +488,16 @@ def _openrouter(llm: dict, system: str, user: str, max_tokens: int) -> tuple[str
         body["response_format"] = {"type": "json_object"}
     if o.get("reasoning_effort"):         # "none" = niente ragionamento nascosto (consuma token e tempo)
         body["reasoning"] = {"effort": o["reasoning_effort"]}
-    for attempt in range(3):
+    attempt = 0
+    while attempt < 3:
         r = requests.post(
             "https://openrouter.ai/api/v1/chat/completions",
             headers={"Authorization": f"Bearer {env('OPENROUTER_API_KEY')}",
                      "Content-Type": "application/json",
                      "X-Title": "Rassegna Lia"},
             json=body, timeout=300)
+        if not r.ok and _relax_reasoning(o, body, r):
+            continue                      # riprova subito, senza contare il tentativo
         if r.ok:
             data = r.json()
             if "error" in data:
@@ -513,8 +516,33 @@ def _openrouter(llm: dict, system: str, user: str, max_tokens: int) -> tuple[str
                 return content, truncated
         else:
             log(f"  ! OpenRouter {r.status_code}: {r.text[:200]}")
-        time.sleep(5 * (attempt + 1))
+        attempt += 1
+        if attempt < 3:
+            time.sleep(5 * attempt)
     sys.exit("Generazione del copione fallita su OpenRouter.")
+
+
+def _relax_reasoning(o: dict, body: dict, r) -> bool:
+    """Se OpenRouter rifiuta il parametro di ragionamento, lo ammorbidisce e chiede di riprovare.
+
+    Alcuni modelli (o uno dei fallback, perché OpenRouter controlla tutta la lista `models`) hanno
+    il ragionamento obbligatorio e rifiutano effort "none" con un 400. In quel caso si passa a
+    "low"; se anche questo viene rifiutato, si toglie il parametro e il modello usa il suo default.
+    La scelta resta valida per le chiamate successive dello stesso run."""
+    if r.status_code != 400 or "reasoning" not in body:
+        return False
+    text = r.text.lower()
+    if "reasoning" not in text and "effort" not in text:
+        return False
+    if body["reasoning"].get("effort") == "none":
+        log("  ! il modello non permette di spegnere il ragionamento: riprovo con effort \"low\"")
+        body["reasoning"] = {"effort": "low"}
+        o["reasoning_effort"] = "low"
+    else:
+        log(f"  ! parametro di ragionamento rifiutato ({r.text[:120]}): uso il default del modello")
+        del body["reasoning"]
+        o["reasoning_effort"] = None
+    return True
 
 
 # ── 3. Audio ─────────────────────────────────────────────────────────────────
