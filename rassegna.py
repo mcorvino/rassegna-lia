@@ -260,7 +260,7 @@ con i gruppi nell'ordine in cui vanno raccontati."""
             s["sommario"] = s["sommario"][:250]
     user = (f"Oggi è {today_label()}. Notizie delle ultime ore:\n\n"
             + json.dumps(sources, ensure_ascii=False, indent=1))
-    raw = complete(cfg["llm"], system, user, max_tokens=4000)
+    raw = complete(cfg["llm"], system, user, max_tokens=cfg["llm"].get("selection_max_tokens", 16000))
     data = parse_json(raw)
     known = {n["id"] for n in news}
     sections = {c["id"] for c in cfg.get("categories", [])}
@@ -490,12 +490,19 @@ def _openrouter(llm: dict, system: str, user: str, max_tokens: int) -> tuple[str
         body["reasoning"] = {"effort": o["reasoning_effort"]}
     attempt = 0
     while attempt < 3:
-        r = requests.post(
-            "https://openrouter.ai/api/v1/chat/completions",
-            headers={"Authorization": f"Bearer {env('OPENROUTER_API_KEY')}",
-                     "Content-Type": "application/json",
-                     "X-Title": "Rassegna Lia"},
-            json=body, timeout=300)
+        try:
+            r = requests.post(
+                "https://openrouter.ai/api/v1/chat/completions",
+                headers={"Authorization": f"Bearer {env('OPENROUTER_API_KEY')}",
+                         "Content-Type": "application/json",
+                         "X-Title": "Rassegna Lia"},
+                json=body, timeout=300)
+        except requests.RequestException as e:   # connessione caduta o risposta interrotta a metà
+            log(f"  ! OpenRouter, connessione interrotta: {type(e).__name__}: {str(e)[:120]}")
+            attempt += 1
+            if attempt < 3:
+                time.sleep(5 * attempt)
+            continue
         if not r.ok and _relax_reasoning(o, body, r):
             continue                      # riprova subito, senza contare il tentativo
         if r.ok:

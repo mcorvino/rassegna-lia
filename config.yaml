@@ -109,6 +109,9 @@ article_max_chars: 4000    # caratteri massimi per articolo passati al modello
 llm:
   provider: "openrouter"         # "anthropic" (API Claude) oppure "openrouter"
   max_tokens: 24000              # se la risposta viene tagliata, il programma riprova con il doppio
+  # Limite per la scelta delle notizie (risposta breve, ma i modelli col ragionamento obbligatorio
+  # possono "pensare" per migliaia di token prima di rispondere, e anche quelli contano)
+  selection_max_tokens: 16000
   anthropic:
     model: "claude-sonnet-5-5"
   openrouter:
