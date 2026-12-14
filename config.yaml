@@ -193,5 +193,5 @@ feedback:
 delivery:
   telegram: true         # invia audio (e PDF) a Lia tramite un bot Telegram (privato)
   pdf: true             # PDF di approfondimento con i link alle fonti
-  podcast_feed: false   # pubblica un feed podcast su GitHub Pages (vedi README: privacy!)
+  podcast_feed: true    # pubblica un feed podcast su GitHub Pages (vedi README: privacy!)
   keep_episodes: 14     # quanti episodi tenere nel feed
