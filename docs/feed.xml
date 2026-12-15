@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+  <channel>
+    <title>Il caffè delle notizie</title>
+    <link>https://mcorvino.github.io/rassegna-lia</link>
+    <language>it</language>
+    <description>Rassegna stampa quotidiana per Lia</description>
+    <itunes:author>Il caffè delle notizie</itunes:author>
+    <itunes:block>Yes</itunes:block>
+    <item>
+      <title>Martedì 15 dicembre</title>
+      <description>Buongiorno, è martedì quindici dicembre duemilaventisei. A Losanna cielo coperto, con minime intorno ai sei gradi e massime che non supereranno i nove gradi; probabilità di pioggia zero per cento e vento debole, fino a otto chilometri orari. In scaletta oggi: la morte del leader indigeno Raoni e i t…</description>
+      <enclosure url="https://mcorvino.github.io/rassegna-lia/episodes/2026-12-15.mp3" length="11567627" type="audio/mpeg"/>
+      <guid isPermaLink="false">2026-12-15</guid>
+      <pubDate>Tue, 15 Dec 2026 07:00:00 +0100</pubDate>
+    </item>
+  </channel>
+</rss>
