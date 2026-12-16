@@ -8,6 +8,13 @@
     <itunes:author>Il caffè delle notizie</itunes:author>
     <itunes:block>Yes</itunes:block>
     <item>
+      <title>Mercoledì 16 dicembre</title>
+      <description>Buongiorno, oggi è mercoledì sedici dicembre duemilaventisei. A Losanna il cielo è coperto, con temperature che oscillano tra i quattro e i nove gradi, zero probabilità di pioggia e vento leggero che arriva fino a cinque chilometri orari. In scaletta questa mattina: un maxi investimento da oltre ven…</description>
+      <enclosure url="https://mcorvino.github.io/rassegna-lia/episodes/2026-12-16.mp3" length="9478980" type="audio/mpeg"/>
+      <guid isPermaLink="false">2026-12-16</guid>
+      <pubDate>Wed, 16 Dec 2026 07:00:00 +0100</pubDate>
+    </item>
+    <item>
       <title>Martedì 15 dicembre</title>
       <description>Buongiorno, è martedì quindici dicembre duemilaventisei. A Losanna cielo coperto, con minime intorno ai sei gradi e massime che non supereranno i nove gradi; probabilità di pioggia zero per cento e vento debole, fino a otto chilometri orari. In scaletta oggi: la morte del leader indigeno Raoni e i t…</description>
       <enclosure url="https://mcorvino.github.io/rassegna-lia/episodes/2026-12-15.mp3" length="11567627" type="audio/mpeg"/>
