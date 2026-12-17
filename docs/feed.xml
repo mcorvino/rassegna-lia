@@ -8,6 +8,13 @@
     <itunes:author>Il caffè delle notizie</itunes:author>
     <itunes:block>Yes</itunes:block>
     <item>
+      <title>Giovedì 17 dicembre</title>
+      <description>Buongiorno, oggi è giovedì diciassette dicembre duemilaventisei. A Losanna il cielo è coperto, con temperature tra i cinque e i dieci gradi, probabilità di pioggia al tre per cento e vento debole fino a sette chilometri orari. Questa mattina: Pablo Hernandes de Cos nominato prossimo presidente della…</description>
+      <enclosure url="https://mcorvino.github.io/rassegna-lia/episodes/2026-12-17.mp3" length="9900849" type="audio/mpeg"/>
+      <guid isPermaLink="false">2026-12-17</guid>
+      <pubDate>Thu, 17 Dec 2026 07:00:00 +0100</pubDate>
+    </item>
+    <item>
       <title>Mercoledì 16 dicembre</title>
       <description>Buongiorno, oggi è mercoledì sedici dicembre duemilaventisei. A Losanna il cielo è coperto, con temperature che oscillano tra i quattro e i nove gradi, zero probabilità di pioggia e vento leggero che arriva fino a cinque chilometri orari. In scaletta questa mattina: un maxi investimento da oltre ven…</description>
       <enclosure url="https://mcorvino.github.io/rassegna-lia/episodes/2026-12-16.mp3" length="9478980" type="audio/mpeg"/>
