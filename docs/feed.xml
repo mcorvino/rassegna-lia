@@ -8,6 +8,13 @@
     <itunes:author>Il caffè delle notizie</itunes:author>
     <itunes:block>Yes</itunes:block>
     <item>
+      <title>Mercoledì 23 dicembre</title>
+      <description>Buongiorno, oggi è mercoledì ventitré dicembre duemilaventisei. A Losanna oggi si prevede pioggia debole, con temperatura minima di quattro gradi e massima di sette gradi, probabilità di precipitazioni al venticinque per cento e vento fino a nove chilometri orari. In questa rassegna: le violenze in …</description>
+      <enclosure url="https://mcorvino.github.io/rassegna-lia/episodes/2026-12-23.mp3" length="6541480" type="audio/mpeg"/>
+      <guid isPermaLink="false">2026-12-23</guid>
+      <pubDate>Wed, 23 Dec 2026 07:00:00 +0100</pubDate>
+    </item>
+    <item>
       <title>Martedì 22 dicembre</title>
       <description>Buongiorno, è martedì ventidue dicembre duemilaventisei. A Losanna oggi è prevista pioggia debole, con temperature che oscillano tra i quattro e i sei gradi, probabilità di precipitazioni al quarantatré per cento e vento leggero fino a sei chilometri orari. Ecco i titoli della rassegna di oggi: ulti…</description>
       <enclosure url="https://mcorvino.github.io/rassegna-lia/episodes/2026-12-22.mp3" length="8772017" type="audio/mpeg"/>
