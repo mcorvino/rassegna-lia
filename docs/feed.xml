@@ -8,6 +8,15 @@
     <itunes:author>Il caffè delle notizie</itunes:author>
     <itunes:block>Yes</itunes:block>
     <item>
+      <title>Giovedì 24 dicembre</title>
+      <description>Buongiorno, è giovedì ventiquattro dicembre duemilaventisei. A Losanna il tempo è coperto, con minime di quattro gradi e massime di nove gradi, zero per cento di probabilità di pioggia e vento debole fino a quattro chilometri orari.
+
+In scaletta oggi: la tregua natalizia in Ucraina annunciata da Tru…</description>
+      <enclosure url="https://mcorvino.github.io/rassegna-lia/episodes/2026-12-24.mp3" length="9691321" type="audio/mpeg"/>
+      <guid isPermaLink="false">2026-12-24</guid>
+      <pubDate>Thu, 24 Dec 2026 07:00:00 +0100</pubDate>
+    </item>
+    <item>
       <title>Mercoledì 23 dicembre</title>
       <description>Buongiorno, oggi è mercoledì ventitré dicembre duemilaventisei. A Losanna oggi si prevede pioggia debole, con temperatura minima di quattro gradi e massima di sette gradi, probabilità di precipitazioni al venticinque per cento e vento fino a nove chilometri orari. In questa rassegna: le violenze in …</description>
       <enclosure url="https://mcorvino.github.io/rassegna-lia/episodes/2026-12-23.mp3" length="6541480" type="audio/mpeg"/>
